@@ -73,7 +73,7 @@ def reconcile(api, state_path: Path, state: dict):
     entry = matches[0]
     state.update(
         submission_ref=entry.ref, kaggle_status=entry.status.name,
-        team=entry.team_name, public_score=entry.public_score or None,
+        team=entry.team_name, public_score=None if entry.public_score == "" else entry.public_score,
         error=entry.error_description or None, checked_at=utc_now(),
     )
     state["state"] = {"COMPLETE": "scored", "ERROR": "error"}.get(entry.status.name, "submitted")
@@ -94,7 +94,10 @@ def remote_operation(args, path: Path):
         state_path = args.run_dir / "submission_status.json"
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args.run_dir.resolve().name):
             raise ValueError("Use a unique lowercase run directory name with letters, digits and hyphens")
-        message = f"{MESSAGE_PREFIX} - {args.run_dir.resolve().name}"
+        purpose = MESSAGE_PREFIX
+        if args.csv is not None:
+            purpose = f"pillbox4 - {args.purpose or 'model predictions'}"
+        message = f"{purpose} - {args.run_dir.resolve().name}"
         state = {
             "state": "attempted", "attempted_at": utc_now(), "competition": COMPETITION,
             "message": message, "file": path.name, "sha256": digest(path),
@@ -135,11 +138,14 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--submit", action="store_true", help="Create one real Kaggle submission")
     mode.add_argument("--status", action="store_true", help="Read the existing attempt without submitting")
+    parser.add_argument("--purpose", help="Submission purpose for a model CSV, e.g. yolo26m - test inference")
     parser.add_argument("--expected-account", help="Kaggle username whose team was checked in the team UI")
     parser.add_argument("--wait-seconds", type=int, default=0, help="Maximum time to wait for scoring")
     args = parser.parse_args()
     if args.wait_seconds < 0:
         parser.error("Specify a nonnegative wait time")
+    if args.purpose is not None and (not args.submit or args.csv is None or not args.purpose.strip()):
+        parser.error("--purpose requires --submit and --csv and must contain text")
     path = args.csv or args.run_dir / SUBMISSION_NAME
     dataset = load_dataset(args.data_root)
     count = validate(path, dataset, dummy=args.csv is None)

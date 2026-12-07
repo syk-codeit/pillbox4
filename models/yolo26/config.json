@@ -1,0 +1,9 @@
+{
+  "imgsz": 640,
+  "batch": 4,
+  "epochs": 40,
+  "patience": 15,
+  "seed": 42,
+  "conf": 0.05,
+  "fallback_conf": 0.000001
+}
