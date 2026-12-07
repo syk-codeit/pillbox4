@@ -1,0 +1,9 @@
+/.python/
+/.python-stage.*/
+/.venv/
+/data/
+/runs/
+/kaggle.json
+/.env
+**/__pycache__/
+**/.ipynb_checkpoints/
