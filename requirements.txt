@@ -1,0 +1,5 @@
+kaggle==2.0.2
+kagglesdk==0.1.38
+Pillow==11.3.0
+# Kaggle 2.0.2 imports six even though it does not declare it.
+six==1.17.0
