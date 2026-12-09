@@ -1,6 +1,8 @@
 """Stage one LUDO queue job from Siyooni's local PillBox4 data."""
 
 import argparse
+from contextlib import nullcontext
+import fcntl
 import json
 import os
 import shutil
@@ -23,6 +25,7 @@ DEFAULT_IMAGE = "pillbox4-yolo26:torch210-cu128-5e726e9-r1"
 
 
 def link_or_copy(source, destination):
+    source = Path(source).resolve(strict=True)
     try:
         os.link(source, destination)
     except OSError:
@@ -49,7 +52,11 @@ def select_weights(args):
 def prepare_phase(args, phase, weight):
     source = phase / "source"
     inputs = phase / "input"
-    derived = args.data_root / "yolo"
+    derived = args.dataset_dir or args.data_root / "yolo"
+    review = derived / "review"
+    publication = review / "dataset-revision.json"
+    if (review / "label-revision.json").exists() and not publication.is_file():
+        raise ValueError("yolo-revised/ 데이터셋을 먼저 확정해 주세요.")
     source.mkdir(parents=True)
     inputs.mkdir()
     shutil.copyfile(args.config, source / "config.json")
@@ -71,6 +78,17 @@ def prepare_phase(args, phase, weight):
         for name in ("images", "labels"):
             shutil.copytree(derived / name, inputs / name, copy_function=link_or_copy)
 
+    if publication.is_file():
+        revision = json.loads(publication.read_text(encoding="utf-8"))
+        approved = derived.parent / "label-revisions" / (revision["id"] + ".json")
+        shutil.copyfile(approved, inputs / "label-revision.json")
+        shutil.copyfile(publication, inputs / publication.name)
+    else:
+        for name in ("label-revision.json", "final-revision.json"):
+            metadata = derived / name
+            if metadata.is_file():
+                shutil.copyfile(metadata, inputs / name)
+
     job_file = phase / "job.yaml"
     write_json(job_file, {
         "version": 1, "name": f"pillbox4-{args.model}-{args.action}", "source": "source", "input": "input",
@@ -91,7 +109,13 @@ def stage(args):
     weight = select_weights(args)
     with TemporaryDirectory(dir=args.run_dir, prefix=f".{args.action}-") as temporary:
         staged = Path(temporary) / "phase"
-        prepare_phase(args, staged, weight)
+        derived = args.dataset_dir or args.data_root / "yolo"
+        published = derived.name in {"yolo-revised", "yolo-extra-revised", "yolo-final"}
+        lock_path = derived.parent / ".label-review.lock"
+        with lock_path.open("a") if published else nullcontext() as lock:
+            if lock is not None:
+                fcntl.flock(lock, fcntl.LOCK_SH)
+            prepare_phase(args, staged, weight)
         staged.rename(phase)
     print(phase / "job.yaml")
 
@@ -102,6 +126,7 @@ if __name__ == "__main__":
     parser.add_argument("--model", choices=tuple(INITIAL_WEIGHT_SHA256), default="yolo26m")
     parser.add_argument("--config", type=Path, default=MODEL / "config.json")
     parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--dataset-dir", type=Path, help="Prepared YOLO dataset (default: DATA_ROOT/yolo)")
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--gpu-memory-mib", type=int, required=True)
     parser.add_argument("--image", default=DEFAULT_IMAGE)

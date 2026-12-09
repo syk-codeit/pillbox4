@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PillBox4 / 라벨 편집</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="review.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="page-head">
+      <div>
+        <div class="breadcrumb"><a href="../../#dataset">PillBox4 / 데이터</a></div>
+        <h1>라벨 편집</h1>
+      </div>
+      <div class="actions">
+        <button type="button" id="refresh" class="secondary">변경 새로고침</button>
+        <a id="cvat-link" class="button secondary" href="../tasks/1/jobs/1" target="_blank" rel="noopener">CVAT에서 편집 ↗</a>
+      </div>
+    </header>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <section id="signin" class="state" hidden>
+      <h2>로그인이 필요합니다</h2>
+      <p>Data Viewer에서 사용하는 pillbox4 계정으로 로그인하면 변경 내용을 확인할 수 있습니다.</p>
+      <a class="button primary" href="../auth/login?next=/review/">pillbox4 로그인</a>
+    </section>
+    <div id="workspace" hidden>
+      <div class="workspace">
+        <aside class="queue" aria-label="검수 이미지">
+          <div class="queue-head">
+            <h2>변경 목록</h2>
+            <button id="show-all" type="button" class="text-button" aria-pressed="false">전체 보기</button>
+            <p id="counts"></p>
+          </div>
+          <ul id="image-list"></ul>
+        </aside>
+        <section class="detail" aria-label="선택한 이미지">
+          <p id="empty" class="state" hidden>표시할 변경이 없습니다.</p>
+          <div id="detail-panel" hidden>
+            <div class="item-head">
+              <div>
+                <h2 id="image-title"></h2>
+                <p id="image-detail"></p>
+              </div>
+              <a id="edit-image" class="button secondary" target="_blank" rel="noopener">이 이미지 편집 ↗</a>
+            </div>
+            <nav class="detail-views" aria-label="이미지 상세 보기">
+              <button id="comparison-view" type="button" aria-pressed="true" aria-controls="comparison-panel">변경 비교</button>
+              <button id="classes-view" type="button" aria-pressed="false" aria-controls="classes-panel">클래스 확인</button>
+            </nav>
+            <div id="comparison-panel">
+              <button id="pending-comparison" class="secondary" type="button" aria-controls="comparison changes" hidden>미승인 변경 보기</button>
+              <div id="comparison" class="comparison"></div>
+              <ul id="changes" class="changes"></ul>
+            </div>
+            <div id="classes-panel" hidden>
+              <ul id="class-findings" class="class-findings" aria-live="polite"></ul>
+              <div id="class-choices" class="class-choices" role="group" aria-label="비교할 클래스"></div>
+              <div id="class-comparison" class="comparison"></div>
+            </div>
+            <p id="image-error" class="warning" hidden></p>
+            <label id="select-label" class="checkbox">
+              <input id="select-image" type="checkbox">
+              <span id="select-description"></span>
+            </label>
+          </div>
+        </section>
+      </div>
+      <div class="action-bar">
+        <div>
+          <strong id="selection-count" aria-live="polite"></strong>
+          <code>yolo-revised/review/</code>
+        </div>
+        <div class="actions">
+          <button id="hold" class="secondary" type="button">선택 보류</button>
+          <button id="apply" class="secondary" type="button">선택한 수정 승인</button>
+          <button id="apply-all" class="primary" type="button">일괄 승인</button>
+        </div>
+      </div>
+      <div class="release-grid">
+        <section class="action-bar release" aria-labelledby="final-label">
+          <div>
+            <h2 id="final-label">데이터셋(수정본) <code>yolo-revised/</code></h2>
+            <p id="final-status" aria-live="polite"></p>
+          </div>
+          <button id="finalize" class="primary" type="button" disabled>수정본 확정</button>
+        </section>
+        <section class="action-bar release" aria-labelledby="extra-label">
+          <div>
+            <h2 id="extra-label">데이터셋(확장 수정본) <code>yolo-extra-revised/</code></h2>
+            <p id="extra-status" aria-live="polite"></p>
+          </div>
+          <button id="finalize-extra" class="primary" type="button" disabled>확장 수정본 확정</button>
+        </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-detail"></p>
+      <div class="actions">
+        <button class="secondary" value="cancel">돌아가기</button>
+        <button id="confirm-action" class="primary" value="confirm">확인</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
