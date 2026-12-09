@@ -1,0 +1,3 @@
+[submodule "models/yolo26/ultralytics"]
+	path = models/yolo26/ultralytics
+	url = https://github.com/ultralytics/ultralytics.git

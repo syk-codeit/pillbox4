@@ -1,0 +1,11 @@
+numpy==2.2.6
+matplotlib==3.10.3
+opencv-python-headless==4.12.0.88
+pillow==11.3.0
+pyyaml==6.0.2
+requests==2.32.5
+scipy==1.15.3
+polars==1.31.0
+psutil==7.0.0
+ultralytics-thop==2.0.18
+pycocotools==2.0.10

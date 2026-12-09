@@ -1,6 +1,6 @@
 # PillBox4
 
-사진 속 경구약제의 종류와 위치를 검출하는 코드잇 AI 16기 4팀 프로젝트입니다. 현재 저장소에서는 공식 데이터를 준비하고 COCO 라벨을 점검한 뒤 임시 예측 CSV를 생성해 제출 형식을 검증할 수 있습니다.
+사진 속 경구약제의 종류와 위치를 검출하는 코드잇 AI 16기 4팀 프로젝트입니다. 공식 데이터를 준비하고 COCO 라벨을 점검한 뒤 임시 제출 CSV를 검증하거나 YOLO26으로 공식 테스트 이미지의 예측을 생성할 수 있습니다.
 
 ## Installation
 
@@ -55,12 +55,18 @@ python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-dir "$RUN_DIR"
 
 실제 업로드와 채점 조회는 [Kaggle 제출 절차](docs/setup.md#kaggle-submission)를 따릅니다.
 
+### Run a YOLO26 Experiment
+
+YOLO26n / s / m / x 중 하나를 선택해 모델별 실행 폴더에 학습과 검증 결과를 저장합니다. [YOLO26 실행 가이드](docs/yolo26.md)에서 LUDO GPU 작업 예약부터 테스트 추론과 모델별 Kaggle 제출까지 따라갈 수 있습니다.
+
 ## Repository Structure
 
 ```text
 pillbox4/
+├── models/yolo26/                   # YOLO26 모델 실행 코드와 GPU 작업 설정
 ├── docs/
-│   └── setup.md                      # 환경 설정과 Kaggle 제출 절차
+│   ├── setup.md                      # 환경 설정과 Kaggle 제출 절차
+│   └── yolo26.md                    # 모델별 YOLO26 실험 가이드
 ├── notebooks/
 │   └── pillbox4_quickstart.ipynb      # VS Code Colab 실행 노트북
 ├── scripts/
