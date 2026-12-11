@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>PillBox4 데모</title>
+  <link rel="stylesheet" href="__DEMO_PREFIX__/static/demo.css">
+  <script defer src="__DEMO_PREFIX__/static/demo.js"></script>
+</head>
+<body data-predict-url="__DEMO_PREFIX__/api/predict">
+  <main class="demo">
+    <header class="brand">
+      <span>PillBox4</span>
+      <a href="/codeit-ai-engineer/projects/ai16-pill-detection/aihub-extra-results.html">실험 결과</a>
+    </header>
+    <section class="content">
+      <h1 id="title" tabindex="-1">약제 사진 분석</h1>
+      <p id="guidance">밝은 배경에 알약 1~4개를 겹치지 않게 놓아주세요.</p>
+      <figure id="photo" hidden>
+        <div class="image-stage">
+          <img id="image" alt="선택한 알약 사진">
+          <div id="boxes" aria-hidden="true"></div>
+        </div>
+        <figcaption id="caption"></figcaption>
+      </figure>
+      <form id="upload">
+        <div class="actions">
+          <button type="button" id="take">사진 찍기</button>
+          <button type="button" id="choose">앨범에서 선택</button>
+        </div>
+        <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+        <input type="file" id="album" accept="image/*,.heic,.heif" hidden>
+        <p id="selected" hidden></p>
+        <button class="primary" id="analyze" type="submit" disabled>사진 분석</button>
+      </form>
+      <p id="status" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+      <section id="results" hidden aria-labelledby="results-title">
+        <div class="results-header" id="results-header">
+          <h2 id="results-title">낱알별 예측</h2>
+          <span>모델 점수</span>
+        </div>
+        <ol id="items"></ol>
+        <button type="button" id="again">다른 사진 분석</button>
+      </section>
+      <p class="disclosure">연구용 예측 / 복용 판단에 사용하지 마세요.</p>
+    </section>
+  </main>
+</body>
+</html>
