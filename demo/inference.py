@@ -62,6 +62,10 @@ class PillDetector:
         self.display_score = display_score
         self.label_score = label_score
 
+    def warm_up(self) -> None:
+        with Image.new("RGB", (640, 640)) as photo:
+            self.predict(photo)
+
     def predict(self, photo: Image.Image) -> list[dict]:
         result = self.model.predict(photo, imgsz=640, conf=0.05, device="cpu", verbose=False)[0]
         detections = []

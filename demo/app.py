@@ -52,12 +52,14 @@ async def bounded_body(request: Request):
 
 
 def load_detector() -> PillDetector:
-    return PillDetector(
+    detector = PillDetector(
         Path(os.environ.get("PILLBOX4_WEIGHTS", "/models/selected.pt")),
         Path(os.environ.get("PILLBOX4_CLASS_MAP", "/models/class_map.json")),
         float(os.environ.get("PILLBOX4_DISPLAY_SCORE", "0.20")),
         float(os.environ.get("PILLBOX4_LABEL_SCORE", "0.65")),
     )
+    detector.warm_up()
+    return detector
 
 
 def create_app(detector_factory: Callable[[], PillDetector] = load_detector) -> FastAPI:

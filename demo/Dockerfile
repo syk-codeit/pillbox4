@@ -8,6 +8,8 @@ RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.or
     && python -m pip install --no-cache-dir -r requirements.txt
 COPY app.py inference.py ./
 COPY static/ static/
+RUN groupadd --gid 10001 pillbox4 && useradd --uid 10001 --gid 10001 --no-create-home pillbox4
+ENV TORCHINDUCTOR_CACHE_DIR=/tmp/torchinductor
 USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
