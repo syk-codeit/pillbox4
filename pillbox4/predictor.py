@@ -1,4 +1,4 @@
-"""Shared YOLO inference with separate candidate selection for evaluation and submissions."""
+"""Shared detector inference with separate candidate selection for evaluation and submissions."""
 
 import math
 from pathlib import Path
@@ -26,15 +26,21 @@ def select(boxes, shape, classes, config):
     return selected or candidates[:1], bool(candidates and not selected)
 
 
-def load_model(weights, expected=None):
-    from .yolo26.checkpoint import restore
+def load_model(weights, expected=None, *, model_name="yolo26n"):
+    if model_name == "fasterrcnn":
+        from .fasterrcnn.model import restore
+    elif model_name == "yolo26n":
+        from .yolo26.checkpoint import restore
+    else:
+        raise ValueError(model_name)
 
     if not weights.is_file():
         raise FileNotFoundError(weights)
     model, classes = restore(weights)
-    if model.nc == 80:
+    if model_name == "yolo26n" and model.nc == 80:
         raise ValueError("Use a PillBox4 detection checkpoint for inference")
-    model.fuse()
+    if model_name == "yolo26n":
+        model.fuse()
     mapping = weights.with_name("class_map.json")
     if len(set(classes)) != len(classes) or (expected is not None and classes != expected):
         raise ValueError("Model class order mismatch")
@@ -45,6 +51,9 @@ def load_model(weights, expected=None):
 
 def infer(model, source, config, device, *, fallback=False):
     """Stream detections from a path or in-memory image before applying output-specific rules."""
+    if config.get("model") == "fasterrcnn":
+        from .fasterrcnn.inference import detect
+        return detect(model, source, config, device)
     from .yolo26.inference import detect
 
     threshold = config["fallback_conf"] if fallback else config["conf"]

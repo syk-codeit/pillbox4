@@ -24,10 +24,16 @@ def competition_map(reference, rows, thresholds):
 
 
 def evaluate(weights, folder, reference, cfg, device, expected=None):
-    from pycocotools.coco import COCO
-    from .predictor import load_model, predict
+    from .predictor import load_model
 
-    model, classes = load_model(weights, expected)
+    model, classes = load_model(weights, expected, model_name=cfg["model"]["name"])
+    return validate_model(model, classes, folder, reference, cfg, device)
+
+
+def validate_model(model, classes, folder, reference, cfg, device):
+    from pycocotools.coco import COCO
+    from .predictor import predict
+
     ids = {a["id"] for a in reference["categories"]}
     if not ids.issubset(classes):
         raise ValueError("The model does not cover the requested validation classes")

@@ -20,8 +20,8 @@ def main(args):
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         raise FileExistsError(path)
-    model, classes = load_model(args.weights)
-    rows, coverage = predict(model, args.source, classes, configuration()["inference"],
+    model, classes = load_model(args.weights, model_name=args.model)
+    rows, coverage = predict(model, args.source, classes, configuration(args.model)["inference"],
                              args.device, numeric=csv_mode)
     if csv_mode:
         if coverage["missing_ids"]:

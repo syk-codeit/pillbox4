@@ -10,7 +10,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from pillbox4.cli import arguments
+from pillbox4.cli import arguments, run_name
 from pillbox4.dataset import DATASETS, configuration, dataset_dir, load_dataset
 from pillbox4.official import image_paths, prepared_test_records
 
@@ -27,7 +27,7 @@ def copy_image(source, target):
 def stage_inputs(action, args, inputs):
     root = args.data_root
     command = ["python", "-u", f"/job/src/{action}.py", "--device", args.device,
-               "--data-root", "/job/input", "--output-dir", "/job/output"]
+               "--data-root", "/job/input", "--output-dir", "/job/output", "--model", args.model]
     if action != "predict":
         training = action == "train"
         folder, _, _ = load_dataset(root, args.dataset, training=training)
@@ -48,7 +48,7 @@ def stage_inputs(action, args, inputs):
                 shutil.copyfile(dataset_dir(root, previous) / filename, old / filename)
         command.extend(["--dataset", args.dataset])
     if action == "train":
-        relative = configuration()["model"]["weights"]
+        relative = configuration(args.model)["model"]["weights"]
         (inputs / relative).parent.mkdir(parents=True)
         shutil.copyfile(root / relative, inputs / relative)
         command.extend(["--epochs", str(args.epochs)])
@@ -74,6 +74,8 @@ def stage_inputs(action, args, inputs):
         command.extend(["--source", str(Path("/job/input") / relative), "--format", args.format])
         if args.output:
             command.extend(["--output", str(Path("/job/output") / args.output.name)])
+    if action == "evaluate" and args.benchmark:
+        command.append("--benchmark")
     return command
 
 
@@ -86,7 +88,7 @@ def stage(action, args):
         default = f"{args.dataset}-{args.weights.stem}-eval"
     else:
         default = f"{args.weights.parent.name}-predict"
-    name = args.name or default
+    name = run_name(args, default)
     job = args.data_root / "jobs" / name
     if job.exists():
         raise FileExistsError(f"Choose another --name: {job}")
@@ -104,7 +106,9 @@ def stage(action, args):
             (src / "revision.txt").write_text(revision)
         spec = yaml.safe_load(Path(__file__).with_name("job.yaml").read_text())
         spec.update(name=f"pillbox4-{name}", command=stage_inputs(action, args, inputs))
-        if action != "train":
+        if args.model == "fasterrcnn" and action == "train":
+            spec["gpu_memory_mib"] = 16384
+        elif action != "train":
             spec["gpu_memory_mib"] = 12288
         (work / "job.yaml").write_text(yaml.safe_dump(spec, sort_keys=False))
         work.rename(job)

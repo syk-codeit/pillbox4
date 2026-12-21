@@ -46,3 +46,16 @@ class JobTests(unittest.TestCase):
         (output / "best.pt").touch()
         with self.assertRaises(FileExistsError):
             output_dir(self.args, "fallback")
+
+    def test_fasterrcnn_inference_keeps_model_and_packages_code(self):
+        args = arguments("predict", [
+            "--model", "fasterrcnn", "--data-root", str(self.root),
+            "--weights", "weights.pt", "--source", str(self.photo),
+        ])
+        stage("predict", args)
+        job = self.root / "jobs" / f"fasterrcnn-{self.root.name}-predict"
+        command = yaml.safe_load((job / "job.yaml").read_text())["command"]
+        self.assertEqual(command[command.index("--model") + 1], "fasterrcnn")
+        for name in ("configs/fasterrcnn.yaml", "pillbox4/common/detection.py",
+                     "pillbox4/fasterrcnn/inference.py", "pillbox4/yolo26/inference.py"):
+            self.assertTrue((job / "source" / name).is_file())

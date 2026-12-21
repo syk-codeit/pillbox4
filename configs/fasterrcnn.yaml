@@ -1,0 +1,35 @@
+model:
+  name: fasterrcnn
+  weights: weights/pytorch/fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth
+  sha256: dd69338a24b8d7381807e247652bdc356325bcbaf1cd3e092e00e0a1a58706bf
+training:
+  epochs: 50
+  batch: 4
+  seed: 42
+  device: 0
+  workers: 2
+  amp: true
+  optimizer: SGD
+  lr: 0.005
+  warmup_iters: 100
+  momentum: 0.9
+  weight_decay: 0.0001
+  max_norm: 10.0
+augmentation:
+  min_sizes: [704, 736, 768, 800, 832, 864]
+  rotate180: 0.5
+  brightness: 0.2
+  contrast: 0.2
+  saturation: 0.1
+evaluation:
+  precision: fp32
+  iou_thresholds: [0.75, 0.8, 0.85, 0.9, 0.95]
+  comparison_conf: 0.05
+inference:
+  min_size: 800
+  max_size: 1333
+  batch: 4
+  conf: 0.001
+  iou: 0.5
+  max_det: 100
+  max_pills: 4

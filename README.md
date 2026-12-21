@@ -1,8 +1,8 @@
 # PillBox4
 
-사진 속 경구약제의 종류와 위치를 검출하는 코드잇 AI 16기 4팀 프로젝트입니다. 공식 데이터를 준비하고 COCO 라벨을 점검한 뒤 임시 제출 CSV를 검증하거나 YOLO26으로 공식 테스트 이미지의 예측을 생성할 수 있습니다.
+사진 속 경구약제의 종류와 위치를 검출하는 코드잇 AI 16기 4팀 프로젝트입니다. 공식 데이터를 준비하고 COCO 라벨을 점검한 뒤 임시 제출 CSV를 검증하거나 YOLO26n 또는 Faster R-CNN으로 공식 테스트 이미지의 예측을 생성할 수 있습니다.
 
-[데이터셋](#dataset) / [학습](#training) / [검증](#evaluation) / [추론](#inference) / [결과](#results) / [사진 분석 데모](demo/README.md)
+[데이터셋](#dataset) / [학습](#training) / [Faster R-CNN](#faster-r-cnn) / [검증](#evaluation) / [추론](#inference) / [결과](#results) / [사진 분석 데모](demo/README.md)
 
 ## Installation
 
@@ -59,7 +59,7 @@ python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-dir "$RUN_DIR"
 
 이 CSV는 제출 형식 확인용입니다. 학습한 모델의 예측 결과는 [Kaggle Submission](#kaggle-submission) 절차로 제출합니다.
 
-## YOLO26n 약제 검출
+## 약제 검출
 
 사진 한 장에서 최대 네 개의 알약을 찾고 각 박스를 약제 ID와 연결합니다. 학습에는 검수된 데이터셋 하나와 사전 학습 가중치가 필요합니다. 위의 공식 데이터 준비 명령으로는 보강 데이터셋이 생성되지 않습니다.
 
@@ -80,6 +80,10 @@ python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-dir "$RUN_DIR"
 
 ### Training
 
+`train.py` / `evaluate.py` / `predict.py`는 `--model yolo26n`(기본값)과 `--model fasterrcnn`을 지원합니다. 데이터 검수 / 약제 ID 변환 / COCO 평가 / CSV 검사는 공통으로 사용하며 모델 구조와 학습 방식은 [YOLO26n](pillbox4/yolo26)과 [Faster R-CNN](pillbox4/fasterrcnn)으로 구분합니다. 학습 데이터셋을 생략하면 YOLO26n은 `min80`을 사용하고 Faster R-CNN은 `yolo-rev`를 사용합니다.
+
+#### YOLO26n
+
 [PyTorch 모델](pillbox4/yolo26/models/yolo26n.py)은 사전 학습 가중치에서 특징을 추출하는 계층을 불러오고 약제 수에 맞춰 두 검출 헤드의 분류 출력층을 초기화합니다. 학습에는 두 헤드를 모두 사용합니다. [설정 파일](configs/yolo26n.yaml)에서 색상 조정 / 이동 / 크기 조정 / 좌우 반전 / 모자이크를 설정합니다. 모자이크는 마지막 10 epoch 동안 사용하지 않습니다.
 
 학습에는 `weights/pytorch/yolo26n.pt`가 필요합니다. 원본 가중치만 있다면 [가중치 변환 안내](docs/setup.md#checkpoint-conversion)를 따르세요. 학습 결과에는 모델 파라미터와 약제 ID 순서를 함께 저장합니다.
@@ -98,9 +102,31 @@ python train.py --dataset min80 --epochs 50 --device 0
 
 GPU가 없는 작업 PC에서는 [원격 실행 가이드](tools/gpu_jobs/README.md)에 따라 입력을 준비하고 작업을 전송합니다. 세 명령 모두 직접 실행과 같은 Python 파일과 [학습 / 추론 설정](configs/yolo26n.yaml)을 사용합니다.
 
+### Faster R-CNN
+
+[팀 노트북](notebooks/Faster-RCNN-ybjin/Faster-RCNN-ybjin.ipynb)의 ResNet-50 FPN v2 베이스라인을 검수된 `yolo-rev`에 적용합니다. 기존 실험의 학습 174장 / 검증 44장과 30 epoch / 2 epoch마다 평가하는 조건을 학습 186장 / 검증 46장과 50 epoch / 매 epoch 평가로 변경했습니다. 검증 사진에는 학습 대상 56종 중 30종이 등장합니다. AI Hub 추가 사진과 의사 라벨 및 TTA는 사용하지 않습니다.
+
+기존 GPU 환경에서 torchvision의 COCO_V1 가중치를 준비합니다. 학습 시 [설정 파일](configs/fasterrcnn.yaml)에 기록된 SHA-256을 확인하며 GPU 작업 중에는 인터넷 연결이 필요하지 않습니다.
+
+```bash
+DATA_ROOT="$HOME/data/pillbox4"
+mkdir -p "$DATA_ROOT/weights/pytorch"
+FILE=fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth
+curl -fL "https://download.pytorch.org/models/$FILE" -o "$DATA_ROOT/weights/pytorch/$FILE"
+python train.py --model fasterrcnn --dataset yolo-rev --epochs 50 --device 0
+python evaluate.py --model fasterrcnn --dataset yolo-rev --benchmark \
+  --weights runs/fasterrcnn-yolo-rev-e50/best.pt
+python predict.py --model fasterrcnn --weights runs/fasterrcnn-yolo-rev-e50/best.pt \
+  --format csv --source datasets/test/images --output fasterrcnn.csv
+```
+
+학습 시 배경에 0번을 배정하고 YOLO 라벨의 클래스 인덱스에 1을 더합니다. 검출 결과는 원본 사진 좌표와 실제 약제 ID로 변환합니다. 입력 크기는 학습 시 짧은 변 704~864px 중 여섯 크기를 사용하고 평가 시 800px로 고정합니다. 긴 변은 최대 1,333px입니다. 학습 시 180도 회전과 밝기 / 대비 / 채도 변화를 적용합니다.
+
+배치 4로 SGD와 100 step 워밍업 후 코사인 학습률을 사용합니다. AMP가 가중치 갱신을 건너뛰면 학습률도 그대로 유지합니다. 검증에는 FP32와 클래스별 NMS를 사용하며 신뢰도 0.001을 넘는 후보를 최대 4개 남깁니다. Best 선정 후 같은 가중치로 신뢰도 0.05 이상인 후보만 남긴 결과도 `metrics.json`에 기록합니다. 이때 0.05 이상이 없으면 0.001을 넘는 후보 중 가장 높은 1개를 사용합니다.
+
 ### Evaluation
 
-매 epoch마다 해당 데이터셋의 전체 검증 사진으로 COCO 박스 AP를 계산합니다. IoU 0.75부터 0.95까지 0.05 간격의 다섯 기준으로 계산한 mAP가 가장 높은 가중치를 `best.pt`로 저장합니다. 동점이면 먼저 기록한 epoch를 유지합니다. `final.pt`는 마지막 epoch의 가중치입니다.
+두 모델 모두 매 epoch마다 해당 데이터셋의 전체 검증 사진으로 COCO 박스 AP를 계산합니다. IoU 0.75부터 0.95까지 0.05 간격의 다섯 기준으로 계산한 mAP가 가장 높은 가중치를 `best.pt`로 저장합니다. 동점이면 먼저 기록한 epoch를 유지합니다. `final.pt`는 마지막 epoch의 가중치입니다.
 
 ```bash
 python evaluate.py --dataset min80 --weights runs/min80-e50/best.pt --name min80-internal
@@ -109,6 +135,8 @@ python evaluate.py --dataset min40 --weights runs/min40-e50/best.pt --name min40
 ```
 
 첫 명령은 min80의 내부 검증 681장으로 채점합니다. 아래 두 명령은 min40과 min80을 모두 학습한 뒤 동일한 min40 검증 사진 332장에서 데이터 보강 효과를 비교합니다. 약제 ID는 각 가중치의 클래스 순서로 복원합니다.
+
+평가 명령에 `--benchmark`를 지정하면 처음 최대 5장을 준비 실행한 뒤 검증 사진을 한 장씩 처리한 시간을 `latency.json`에 저장합니다. 파일 읽기 시간은 제외하고 입력 변환부터 검출 선택까지 측정합니다. 학습 시 `runtime.json`에는 GPU 모델 / 최대 할당 메모리 / 실제 파라미터 갱신 횟수 / 마지막 검증까지의 경과 시간을 기록합니다.
 
 ### Inference
 
@@ -119,7 +147,7 @@ python predict.py --weights runs/min80-e50/best.pt --source datasets/test/images
 
 상대 경로로 지정한 가중치와 `datasets/` 아래의 사진은 데이터 루트에서 찾습니다. 단일 사진과 `--output`에 지정한 파일은 현재 작업 폴더를 기준으로 합니다.
 
-추론은 one-to-many 헤드의 예측에 약제 ID별 NMS(IoU 0.5)를 적용합니다. 유효한 검출 중 신뢰도 5% 이상을 높은 순서로 최대 네 개 선택합니다. 기준을 넘는 검출이 없으면 유효 후보 중 신뢰도가 가장 높은 한 개를 남깁니다. 후보 자체가 없는 사진은 JSON에 누락으로 표시하고 공식 제출용 CSV 생성은 중단합니다.
+YOLO26n 추론은 one-to-many 헤드의 예측에 약제 ID별 NMS(IoU 0.5)를 적용합니다. 유효한 검출 중 신뢰도 5% 이상을 높은 순서로 최대 네 개 선택합니다. 기준을 넘는 검출이 없으면 유효 후보 중 신뢰도가 가장 높은 한 개를 남깁니다. 후보 자체가 없는 사진은 JSON에 누락으로 표시하고 공식 제출용 CSV 생성은 중단합니다.
 
 ### Kaggle Submission
 

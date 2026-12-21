@@ -49,3 +49,15 @@ gpu-fetch PREDICT_JOB_ID --dest "$DATA_ROOT/runs/min80-e50-predict"
 ```
 
 제출용 파일은 `$DATA_ROOT/runs/min80-e50-predict/submission.csv`입니다. 작업 준비와 실행만으로 Kaggle에 제출되지는 않습니다. `--name`을 바꾸면 동일한 데이터셋과 학습 조건으로 새 작업을 준비할 수 있습니다.
+
+## 4. Faster R-CNN
+
+[COCO 사전 학습 가중치](../../README.md#faster-r-cnn)를 준비한 뒤 아래 명령을 사용합니다. GPU 메모리 요청량은 학습 시 16 GiB입니다. 사전 점검은 `--epochs 1`로 실행하고 작업 경로의 `e50`도 `e1`로 바꿉니다.
+
+```bash
+DATA_ROOT="$HOME/data/pillbox4"
+python tools/gpu_jobs/stage.py train --model fasterrcnn --dataset yolo-rev --epochs 50 --data-root "$DATA_ROOT"
+sbatch "$DATA_ROOT/jobs/fasterrcnn-yolo-rev-e50/job.yaml"
+```
+
+결과를 받은 뒤 평가 / 추론 명령에도 `--model fasterrcnn`을 지정합니다. 모델마다 체크포인트 형식이 다릅니다.
