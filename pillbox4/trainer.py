@@ -6,28 +6,18 @@ import os
 import random
 import shutil
 import subprocess
-from pathlib import Path
 
+import cv2
 import numpy as np
 import torch
-import ultralytics
 import yaml
-from ultralytics import YOLO, settings
-from ultralytics.models.yolo.detect import DetectionTrainer
-from ultralytics.utils.torch_utils import strip_optimizer
 
-from .dataset import ROOT, create_dataset_yaml, digest, load_dataset, write_json
+from .checkpoint import checkpoint, initialize
+from .data.dataset import loader
+from .dataset import ROOT, digest, load_dataset, write_json
+from .losses.detection import NAMES, detection_loss
 from .metrics import evaluate
-
-
-class FP32ValidationTrainer(DetectionTrainer):
-    def validate(self):
-        amp = self.amp
-        try:
-            self.amp = False
-            return super().validate()
-        finally:
-            self.amp = amp
+from .optimization import Optimizer
 
 
 def revision():
@@ -72,72 +62,100 @@ def save_curves(output, history):
         plt.close(fig)
 
 
+def run_epoch(model, stream, device, cfg, epoch, optimizer=None):
+    training = optimizer is not None
+    model.train(training)
+    opts = cfg["training"]
+    stream.dataset.use_mosaic = training and epoch < opts["epochs"] - cfg["augmentation"]["close_mosaic"]
+    totals = torch.zeros(3, device=device)
+    for index, (photos, targets) in enumerate(stream):
+        photos = photos.to(device, non_blocking=True).float().div_(255)
+        targets = targets.to(device, non_blocking=True)
+        with torch.set_grad_enabled(training), torch.autocast(device.type, enabled=training and opts["amp"]):
+            pred = model(photos, raw=True)
+            loss, parts = detection_loss(pred, targets, cfg["loss"], epoch, opts["epochs"])
+        if not torch.isfinite(loss):
+            raise RuntimeError(f"Nonfinite loss at epoch {epoch + 1}, batch {index}")
+        if training:
+            optimizer.backward(model, loss, epoch, index)
+        totals += parts
+    prefix = "train" if training else "val"
+    return {f"{prefix}/{name}": value for name, value in zip(NAMES, (totals / len(stream)).tolist())}
+
+
 def train(args, cfg, output):
     if not torch.cuda.is_available():
         raise RuntimeError("Training requires CUDA")
-    settings.update({"sync": False})
+    device = torch.device(f"cuda:{args.device}" if str(args.device).isdigit() else args.device)
+    torch.cuda.set_device(device)
+    opts = dict(cfg["training"], device=args.device, epochs=args.epochs)
+    cfg = dict(cfg, training=opts)
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+    random.seed(opts["seed"])
+    np.random.seed(opts["seed"])
+    torch.manual_seed(opts["seed"])
+    torch.use_deterministic_algorithms(opts["deterministic"], warn_only=True)
+    torch.backends.cudnn.deterministic = opts["deterministic"]
+    cv2.setNumThreads(1)
+
     folder, classes, reference = load_dataset(args.data_root, args.dataset, training=True)
     weights = args.data_root / cfg["model"]["weights"]
     if digest(weights) != cfg["model"]["sha256"]:
         raise ValueError("Unexpected YOLO26n initial weights")
-    data = create_dataset_yaml(folder, classes, output)
+    model = initialize(weights, len(classes)).to(device)
+    training, validation = (loader(folder, fold, cfg, len(classes)) for fold in ("train", "val"))
+    optimizer = Optimizer(model, opts, len(training))
     write_json(output / "class_map.json", classes)
-    opts = {**cfg["training"], **cfg["augmentation"], "device": args.device, "epochs": args.epochs}
-    history, best = [], {}
-
-    def verify(trainer):
-        actual = vars(trainer.args)
-        for k, v in opts.items():
-            if str(actual[k]) != str(v):
-                raise ValueError(f"Unexpected {k}: {actual[k]} (requested {v})")
-        if trainer.train_loader.batch_size != opts["batch"] or trainer.test_loader.batch_size != 2 * opts["batch"]:
-            raise RuntimeError("Unexpected batch size")
-        applied = yaml.safe_load((output / "training/args.yaml").read_text())
-        with (output / "config.yaml").open("w") as handle:
-            yaml.safe_dump(dict(cfg, dataset=args.dataset, training=opts, effective=applied), handle)
-        write_json(output / "environment.json", dict(
-            revision=revision(), torch=str(torch.__version__), cuda=torch.version.cuda,
-            gpu=torch.cuda.get_device_name(), ultralytics=ultralytics.__version__,
-            split_sha256=digest(folder / "split.json"), validation_sha256=digest(folder / "validation.json")))
+    (output / "config.yaml").write_text(yaml.safe_dump(dict(cfg, dataset=args.dataset)))
+    write_json(output / "environment.json", dict(
+        revision=revision(), torch=str(torch.__version__), cuda=torch.version.cuda,
+        gpu=torch.cuda.get_device_name(device), opencv=cv2.__version__,
+        amp_initial_scale=optimizer.scaler.get_scale(),
+        split_sha256=digest(folder / "split.json"), validation_sha256=digest(folder / "validation.json")))
 
     def score(path):
-        return evaluate(path, folder, reference, cfg, args.device, classes)
+        with torch.random.fork_rng(devices=[device.index]):
+            return evaluate(path, folder, reference, cfg, args.device, classes)
 
-    def record(trainer):
-        epoch = trainer.epoch + 1
-        if epoch != len(history) + 1 or trainer.ema.updates < 1:
-            raise RuntimeError("Incomplete training history")
-        # Scoring a serialized checkpoint must not change the next epoch's RNG state.
-        python_state, numpy_state = random.getstate(), np.random.get_state()
-        try:
-            with torch.random.fork_rng(devices=[torch.cuda.current_device()]):
-                metrics, _ = score(trainer.last)
-        finally:
-            random.setstate(python_state)
-            np.random.set_state(numpy_state)
-        value = metrics["map"]
-        history.append(value)
-        if not best or value > best["map"]:  # Keep the earliest epoch on ties.
-            shutil.copyfile(trainer.last, output / "best.pt")
-            best.update(epoch=epoch, map=value)
-        if epoch == args.epochs:
-            shutil.copyfile(trainer.last, output / "final.pt")
-        write_json(output / "epoch-validation.json", history)
-        print(f"Epoch {epoch}/{args.epochs} internal mAP@0.75:0.95 = {value:.8f}", flush=True)
-
-    model = YOLO(str(weights))
-    model.add_callback("on_train_start", verify)
-    model.add_callback("on_model_save", record)
-    model.train(trainer=FP32ValidationTrainer, data=str(data), project=str(output),
-                name="training", exist_ok=True, **opts)
-    del model
+    history, best = [], {}
+    log = output / "training"
+    log.mkdir()
+    last = log / "last.pt"
+    with (log / "results.csv").open("w", newline="") as handle:
+        for epoch in range(args.epochs):
+            row = dict(epoch=epoch + 1)
+            previous_updates = optimizer.updates
+            row.update(run_epoch(model, training, device, cfg, epoch, optimizer))
+            row["optimizer_updates"] = optimizer.updates - previous_updates
+            row["amp_scale"] = optimizer.scaler.get_scale()
+            if not optimizer.updates:
+                raise RuntimeError("No optimizer updates")
+            row.update(run_epoch(optimizer.ema, validation, device, cfg, epoch))
+            if epoch == 0:
+                writer = csv.DictWriter(handle, fieldnames=list(row))
+                writer.writeheader()
+            writer.writerow(row)
+            handle.flush()
+            # Score the serialized EMA in FP32 to keep selection and later evaluation identical.
+            artifact = checkpoint(optimizer.ema, classes, epoch=epoch + 1, epochs=args.epochs,
+                                  dataset=args.dataset, training=opts)
+            artifact["state_dict"] = {key: v.half() if v.is_floating_point() else v
+                                      for key, v in artifact["state_dict"].items()}
+            torch.save(artifact, last)
+            metrics, _ = score(last)
+            value = metrics["map"]
+            history.append(value)
+            if not best or value > best["map"]:
+                shutil.copyfile(last, output / "best.pt")
+                best.update(epoch=epoch + 1, map=value)
+            write_json(output / "epoch-validation.json", history)
+            print(f"Epoch {epoch + 1}/{args.epochs} internal mAP@0.75:0.95 = {value:.8f}", flush=True)
+    last.replace(output / "final.pt")
+    del model, optimizer, artifact
     torch.cuda.empty_cache()
-    if len(history) != args.epochs:
-        raise RuntimeError("Training ended early")
     report = {}
     for role, epoch in (("final", args.epochs), ("best", best["epoch"])):
         path = output / f"{role}.pt"
-        strip_optimizer(path)
         metrics, rows = score(path)
         if abs(metrics["map"] - history[epoch - 1]) > 1e-6:
             raise RuntimeError(f"Failed to reproduce saved {role} score")

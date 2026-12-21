@@ -27,12 +27,14 @@ def select(boxes, shape, classes, config):
 
 
 def load_model(weights, expected=None):
-    from ultralytics import YOLO
+    from .checkpoint import restore
 
     if not weights.is_file():
         raise FileNotFoundError(weights)
-    model = YOLO(str(weights))
-    classes = [int(model.names[i]) for i in range(len(model.names))]
+    model, classes = restore(weights)
+    if model.nc == 80:
+        raise ValueError("Use a PillBox4 detection checkpoint for inference")
+    model.fuse()
     mapping = weights.with_name("class_map.json")
     if len(set(classes)) != len(classes) or (expected is not None and classes != expected):
         raise ValueError("Model class order mismatch")
@@ -43,10 +45,10 @@ def load_model(weights, expected=None):
 
 def infer(model, source, config, device, *, fallback=False):
     """Stream detections from a path or in-memory image before applying output-specific rules."""
-    return model.predict(source=source, stream=True, device=device, verbose=False,
-                         imgsz=config["imgsz"], batch=config["batch"],
-                         conf=config["fallback_conf"] if fallback else config["conf"],
-                         max_det=config["max_det"])
+    from .inference import detect
+
+    threshold = config["fallback_conf"] if fallback else config["conf"]
+    return detect(model, source, config, device, threshold)
 
 
 def predict(model, source, classes, config, device, *, numeric=True):
@@ -66,7 +68,7 @@ def predict(model, source, classes, config, device, *, numeric=True):
         if image_id in processed:
             raise ValueError(f"Duplicate inference result for {image_id}")
         processed.add(image_id)
-        selected, used = select(result.boxes.data.cpu().tolist(), result.orig_shape, classes, config)
+        selected, used = select(result.boxes.tolist(), result.orig_shape, classes, config)
         if used:
             fallback.append(image_id)
         if not selected:

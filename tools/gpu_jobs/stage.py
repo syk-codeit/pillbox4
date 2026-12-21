@@ -49,7 +49,7 @@ def stage_inputs(action, args, inputs):
         command.extend(["--dataset", args.dataset])
     if action == "train":
         relative = configuration()["model"]["weights"]
-        (inputs / "weights").mkdir()
+        (inputs / relative).parent.mkdir(parents=True)
         shutil.copyfile(root / relative, inputs / relative)
         command.extend(["--epochs", str(args.epochs)])
     else:
@@ -99,7 +99,7 @@ def stage(action, args):
         shutil.copyfile(ROOT / f"{action}.py", src / f"{action}.py")
         for item in ("pillbox4", "configs"):
             shutil.copytree(ROOT / item, src / item, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        if (ROOT / ".git").exists():
+        if (ROOT / ".git").exists() and shutil.which("git"):
             revision = subprocess.check_output(["git", "describe", "--always", "--dirty"], cwd=ROOT, text=True)
             (src / "revision.txt").write_text(revision)
         spec = yaml.safe_load(Path(__file__).with_name("job.yaml").read_text())

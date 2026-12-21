@@ -5,7 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -86,16 +86,16 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.client.get(url + "28763").status_code, 404)
 
     def detect(self, boxes, classes=(28763,)):
-        tensor = SimpleNamespace(cpu=lambda: SimpleNamespace(tolist=lambda: boxes))
+        tensor = SimpleNamespace(tolist=lambda: boxes)
         detector = PillDetector.__new__(PillDetector)
-        detector.model = Mock()
-        detector.model.predict.return_value = [SimpleNamespace(boxes=SimpleNamespace(data=tensor))]
+        detector.model = object()
         detector.classes = classes
         detector.display_score = 0.20
         detector.label_score = 0.65
-        with Image.new("RGB", (40, 40)) as photo:
-            result = detector.predict(photo)
-        self.assertEqual(detector.model.predict.call_args.kwargs["conf"], 0.05)
+        with patch("demo.inference.infer", return_value=[SimpleNamespace(boxes=tensor)]) as infer:
+            with Image.new("RGB", (40, 40)) as photo:
+                result = detector.predict(photo)
+        self.assertEqual(infer.call_args.args[2]["conf"], 0.05)
         return result
 
     def test_no_forced_detection(self):

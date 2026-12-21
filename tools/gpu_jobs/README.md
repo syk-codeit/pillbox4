@@ -4,7 +4,7 @@
 
 ## 1. 준비
 
-작업을 전송하는 PC에서는 [설치 안내](../../README.md#installation)에 따라 루트의 `requirements.txt`만 설치합니다. PyTorch와 Ultralytics는 GPU 서버의 실행 이미지에 포함합니다. `job.yaml`의 이미지 태그는 GPU 서버에서 사용할 수 있어야 합니다. 필요한 경우 [GPU 이미지 빌드 안내](../../docs/setup.md#gpu-docker)에 따라 GPU 호스트에 이미지를 준비한 뒤 템플릿의 `image`를 고정된 태그로 지정합니다.
+작업을 전송하는 PC에서는 [설치 안내](../../README.md#installation)에 따라 루트의 `requirements.txt`만 설치합니다. PyTorch와 torchvision은 GPU 서버의 실행 이미지에 포함합니다. `job.yaml`의 이미지 태그는 GPU 서버에서 사용할 수 있어야 합니다. 필요한 경우 [GPU 이미지 빌드 안내](../../docs/setup.md#gpu-docker)에 따라 GPU 호스트에 이미지를 준비한 뒤 템플릿의 `image`를 고정된 태그로 지정합니다.
 
 | 위치 | 내용 |
 |---|---|

@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from pillbox4.dataset import configuration
 from pillbox4.predictor import predict, select
@@ -38,9 +39,8 @@ class PredictionTests(unittest.TestCase):
     def test_non_numeric_photo(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "my-photo.jpg"
-            boxes = SimpleNamespace(data=SimpleNamespace(cpu=lambda: SimpleNamespace(
-                tolist=lambda: [[0, 0, 3, 4, .5, 0]])))
+            boxes = SimpleNamespace(tolist=lambda: [[0, 0, 3, 4, .5, 0]])
             result = SimpleNamespace(path=path, orig_shape=(8, 10), boxes=boxes)
-            model = SimpleNamespace(predict=lambda **kwargs: iter([result]))
-            rows, _ = predict(model, path, [19], self.cfg, "cpu", numeric=False)
+            with patch("pillbox4.predictor.infer", return_value=[result]):
+                rows, _ = predict(None, path, [19], self.cfg, "cpu", numeric=False)
             self.assertEqual(rows[0]["image_id"], "my-photo.jpg")

@@ -22,7 +22,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-데이터 준비와 원격 GPU 작업 전송에는 위 설치로 충분합니다. 이 컴퓨터에서 직접 학습하거나 추론하려면 [GPU 환경 설정](docs/setup.md#gpu-training)에 따라 PyTorch와 Ultralytics를 추가로 설치합니다.
+데이터 준비와 원격 GPU 작업 전송에는 위 설치로 충분합니다. 이 컴퓨터에서 직접 학습하거나 추론하려면 [GPU 환경 설정](docs/setup.md#gpu-training)에 따라 PyTorch와 torchvision을 추가로 설치합니다.
 
 Windows에서는 실행 가이드의 [venv on Windows](docs/setup.md#venv-on-windows)를 따릅니다. [Docker](docs/setup.md#docker)와 [VS Code Colab](docs/setup.md#vs-code-colab) 실행 절차도 같은 가이드에 있습니다.
 
@@ -76,9 +76,13 @@ python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-dir "$RUN_DIR"
 
 각 폴더에 `images/train` / `images/val`과 대응하는 `labels/train` / `labels/val`을 둡니다. `class_map.json`은 모델 클래스 순서에 대응하는 약제 ID 목록입니다. `split.json`은 학습과 검증에 배정된 사진 및 체크섬을 담고 `validation.json`은 COCO 형식의 검증 정답입니다.
 
-[데이터셋 목록](configs/datasets.json)에 등록된 파일의 체크섬과 학습 / 검증 간 사진 및 약제 조합 중복을 학습 전에 검사합니다. 보강 데이터셋을 학습하려면 직전 단계의 `split.json`과 `validation.json`도 필요합니다. 실행 경로에 맞는 `dataset.yaml`은 결과 폴더에 생성합니다.
+[데이터셋 목록](configs/datasets.json)에 등록된 파일의 체크섬과 학습 / 검증 간 사진 및 약제 조합 중복을 학습 전에 검사합니다. 보강 데이터셋을 학습하려면 직전 단계의 `split.json`과 `validation.json`도 필요합니다. 학습 코드는 지정한 폴더에서 YOLO 라벨과 사진을 직접 읽습니다.
 
 ### Training
+
+[PyTorch 모델](pillbox4/models/yolo26n.py)은 사전 학습 가중치에서 특징을 추출하는 계층을 불러오고 약제 수에 맞춰 두 검출 헤드의 분류 출력층을 초기화합니다. 학습에는 두 헤드를 모두 사용합니다. [설정 파일](configs/yolo26n.yaml)에서 색상 조정 / 이동 / 크기 조정 / 좌우 반전 / 모자이크를 설정합니다. 모자이크는 마지막 10 epoch 동안 사용하지 않습니다.
+
+학습에는 `weights/pytorch/yolo26n.pt`가 필요합니다. 원본 가중치만 있다면 [가중치 변환 안내](docs/setup.md#checkpoint-conversion)를 따르세요. 학습 결과에는 모델 파라미터와 약제 ID 순서를 함께 저장합니다.
 
 #### Local GPU Training
 
@@ -115,7 +119,7 @@ python predict.py --weights runs/min80-e50/best.pt --source datasets/test/images
 
 상대 경로로 지정한 가중치와 `datasets/` 아래의 사진은 데이터 루트에서 찾습니다. 단일 사진과 `--output`에 지정한 파일은 현재 작업 폴더를 기준으로 합니다.
 
-유효한 검출 중 신뢰도 5% 이상을 높은 순서로 최대 네 개 선택합니다. 기준을 넘는 검출이 없으면 유효 후보 중 신뢰도가 가장 높은 한 개를 남깁니다. 후보 자체가 없는 사진은 JSON에 누락으로 표시하고 공식 제출용 CSV 생성은 중단합니다.
+추론은 one-to-many 헤드의 예측에 약제 ID별 NMS(IoU 0.5)를 적용합니다. 유효한 검출 중 신뢰도 5% 이상을 높은 순서로 최대 네 개 선택합니다. 기준을 넘는 검출이 없으면 유효 후보 중 신뢰도가 가장 높은 한 개를 남깁니다. 후보 자체가 없는 사진은 JSON에 누락으로 표시하고 공식 제출용 CSV 생성은 중단합니다.
 
 ### Kaggle Submission
 
@@ -155,7 +159,7 @@ with_kaggle python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-di
 | `metrics.json` / `predictions.json` | 두 가중치의 재평가 점수 / Best 검증 예측 |
 | `class_map.json` / `config.yaml` / `environment.json` | 약제 ID 순서 / 학습 및 증강 설정 / 실행 환경 |
 | `results.csv` / `plots/` | epoch별 검증 mAP와 학습 / 검증 박스 위치 손실, 클래스 손실, L1 손실 |
-| `training/` | Ultralytics 학습 기록과 자체 기준으로 저장한 체크포인트 |
+| `training/` | epoch별 학습 / 검증 손실 원본 CSV |
 
 제출에는 실행 폴더 최상단의 `best.pt`를 사용합니다. [실험 기록](exps/yolo26-sykim/README.md)에서 여섯 데이터셋의 학습 결과를 확인할 수 있습니다.
 
@@ -173,7 +177,10 @@ $HOME/data/pillbox4/
 │   ├── yolo-rev-aihub-min40/
 │   ├── yolo-rev-aihub-min80/
 │   └── test/images/             # 공식 테스트 사진 842장
-├── weights/yolo26n.pt           # 사전 학습 가중치
+├── weights/pytorch/
+│   ├── yolo26n.pt               # 학습 초기 가중치
+│   ├── manifest.json            # 변환 전후 체크섬과 모델 정보
+│   └── min80/e50/               # 변환한 best.pt / final.pt 예시
 ├── jobs/                        # 원격 실행용 입력과 코드
 ├── runs/                        # 새 학습과 추론 결과
 ├── kaggle/                      # 공식 ZIP과 압축 해제본
@@ -221,3 +228,7 @@ pillbox4/
 - [코드잇 초급 프로젝트 가이드](https://codeit.notion.site/AI-1b36fd228e8d80bd9f6dc99b409f952c)
 
 팀 논의와 작업 기록은 [PillBox4 팀 작업 문서](https://docs.google.com/document/d/1cWXk9ELa3ri1N6nqGt3_7bECJ93PyhhcPHLe0e6VRwc/edit)에 정리하고 코드 변경은 `main`을 대상으로 PR을 열어 검토받습니다.
+
+## License
+
+PillBox4의 YOLO26n 모델과 학습 / 추론 코드는 [Ultralytics YOLO26 v8.4.230](https://github.com/ultralytics/ultralytics/tree/5e726e9c57209907d7a0d2dd91307c1863a18268)을 바탕으로 약제 검출에 맞게 수정했습니다. 원본 코드의 라이선스는 [GNU AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/5e726e9c57209907d7a0d2dd91307c1863a18268/LICENSE)입니다.

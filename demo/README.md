@@ -10,7 +10,7 @@
 
 ```bash
 DATA_ROOT="$HOME/data/pillbox4"
-WEIGHTS="$DATA_ROOT/runs/min80-e50/best.pt"
+WEIGHTS="$DATA_ROOT/weights/pytorch/min80/e50/best.pt"
 CLASS_MAP="$DATA_ROOT/datasets/yolo-rev-aihub-min80/class_map.json"
 REFERENCES="$DATA_ROOT/demo-reference/min80-n-e50-best"
 ```

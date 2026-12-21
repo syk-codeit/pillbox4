@@ -9,7 +9,7 @@ from pillbox4.dataset import DATASETS, configuration, digest, read_json
 from pillbox4.predictor import infer, load_model, ranked_candidates
 
 MODEL_VERSION = "YOLO26n / yolo-rev-aihub-min80 / epoch 48 of 50"
-WEIGHTS_HASH = "17e10499dbaa50a11d400fef0985bb5aa25a327f2296ca4fb742bcbe8f54a59c"
+WEIGHTS_HASH = "fdf2121880e167e10699db31da53b9f32b0b0b617a563aada4fe2b2ba2e92560"
 INFERENCE = configuration()["inference"]
 MAX_PIXELS = 50_000_000
 DUPLICATE_IOU = 0.85
@@ -71,7 +71,7 @@ class PillDetector:
     def predict(self, photo: Image.Image) -> list[dict]:
         result, = infer(self.model, photo, INFERENCE, "cpu")
         width, height = photo.size
-        candidates = ranked_candidates(result.boxes.data.cpu().tolist(), (height, width), self.classes)
+        candidates = ranked_candidates(result.boxes.tolist(), (height, width), self.classes)
         detections = []
         for item in candidates:
             score = item["score"]

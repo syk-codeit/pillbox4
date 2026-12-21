@@ -9,7 +9,7 @@
 !configs/*.json
 !configs/*.yaml
 !pillbox4/
-!pillbox4/*.py
+!pillbox4/**
 !demo/
 !demo/requirements.txt
 !demo/*.py

@@ -117,10 +117,3 @@ def load_dataset(root, name, *, training=False):
                 if row["split"] != fold or digest(path) != row[field]:
                     raise ValueError(f"Changed input: {path}")
     return folder, classes, reference
-
-
-def create_dataset_yaml(folder, classes, output):
-    path = output / "dataset.yaml"
-    path.write_text(yaml.safe_dump(dict(path=str(folder.resolve()), train="images/train",
-                                        val="images/val", names=list(map(str, classes)))))
-    return path

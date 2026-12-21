@@ -67,19 +67,32 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 ## GPU Training
 
-NVIDIA 드라이버가 설치된 환경에서 `nvidia-smi`로 GPU를 확인합니다. 기준 환경은 PyTorch 2.10.0 / CUDA 12.8 / Ultralytics 8.4.230입니다. 검수된 데이터와 [사전 학습 가중치](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt)를 [데이터 폴더 구조](../README.md#데이터-폴더-구조)에 맞게 배치합니다.
+NVIDIA 드라이버가 설치된 환경에서 `nvidia-smi`로 GPU를 확인합니다. 기준 환경은 PyTorch 2.10.0 / CUDA 12.8입니다. 검수된 데이터와 PyTorch 가중치를 [데이터 폴더 구조](../README.md#데이터-폴더-구조)에 맞게 배치합니다.
 
 ### Python
 
-프로젝트 루트에서 가상 환경을 활성화합니다. 공통 패키지는 `requirements.txt`에 모았습니다. GPU 환경에서는 CUDA에 맞는 PyTorch를 설치한 뒤 Ultralytics와 `ultralytics-thop`을 함께 설치합니다. 마지막 명령의 `--no-deps`는 PyTorch와 headless OpenCV를 지정한 버전으로 유지합니다.
+프로젝트 루트에서 가상 환경을 활성화하고 공통 패키지와 CUDA 버전에 맞는 PyTorch를 설치합니다.
 
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install --no-deps --no-build-isolation ultralytics-thop==2.0.18 https://github.com/ultralytics/ultralytics/archive/5e726e9c57209907d7a0d2dd91307c1863a18268.zip
-python -c 'import torch, ultralytics; print(ultralytics.__version__, torch.cuda.get_device_name())'
+python -c 'import torch; print(torch.__version__, torch.cuda.get_device_name())'
 python -m unittest discover -s tests
 ```
+
+### Checkpoint Conversion
+
+`weights/pytorch/`를 전달받았다면 이 단계는 생략합니다. [원본 가중치](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt)는 별도의 변환 환경에서 한 번만 읽습니다. 원본 파일은 파이썬 객체를 포함하므로 출처와 체크섬을 확인한 파일만 사용하세요.
+
+```bash
+DATA_ROOT="$HOME/data/pillbox4"
+python -m venv /tmp/pillbox4-conversion
+/tmp/pillbox4-conversion/bin/python -m pip install torch==2.10.0 torchvision==0.25.0 ultralytics==8.4.230
+PYTHONPATH=. /tmp/pillbox4-conversion/bin/python exps/yolo26-sykim/scripts/convert_weights.py \
+  --weights "$DATA_ROOT/weights/yolo26n.pt" --output "$DATA_ROOT/weights/pytorch"
+```
+
+기존 학습 결과도 함께 변환하려면 같은 명령에 `--runs`로 검증된 실행 폴더들의 상위 경로를 전달합니다. 각 실행 폴더에는 신뢰할 수 있는 `verified.json`과 `input/class_map.json` 및 `result/e50/` 또는 `result/e100/`의 `best.pt` / `final.pt`가 필요합니다. 변환기는 원본 해시와 클래스 순서를 확인하고 두 검출 헤드의 출력을 대조한 후 새 폴더에 저장합니다. 기존 출력 폴더는 덮어쓰지 않습니다.
 
 ### GPU Docker
 
