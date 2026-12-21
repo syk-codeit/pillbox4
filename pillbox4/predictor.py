@@ -27,7 +27,7 @@ def select(boxes, shape, classes, config):
 
 
 def load_model(weights, expected=None):
-    from .checkpoint import restore
+    from .yolo26.checkpoint import restore
 
     if not weights.is_file():
         raise FileNotFoundError(weights)
@@ -45,7 +45,7 @@ def load_model(weights, expected=None):
 
 def infer(model, source, config, device, *, fallback=False):
     """Stream detections from a path or in-memory image before applying output-specific rules."""
-    from .inference import detect
+    from .yolo26.inference import detect
 
     threshold = config["fallback_conf"] if fallback else config["conf"]
     return detect(model, source, config, device, threshold)

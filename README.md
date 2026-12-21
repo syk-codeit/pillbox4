@@ -80,7 +80,7 @@ python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-dir "$RUN_DIR"
 
 ### Training
 
-[PyTorch 모델](pillbox4/models/yolo26n.py)은 사전 학습 가중치에서 특징을 추출하는 계층을 불러오고 약제 수에 맞춰 두 검출 헤드의 분류 출력층을 초기화합니다. 학습에는 두 헤드를 모두 사용합니다. [설정 파일](configs/yolo26n.yaml)에서 색상 조정 / 이동 / 크기 조정 / 좌우 반전 / 모자이크를 설정합니다. 모자이크는 마지막 10 epoch 동안 사용하지 않습니다.
+[PyTorch 모델](pillbox4/yolo26/models/yolo26n.py)은 사전 학습 가중치에서 특징을 추출하는 계층을 불러오고 약제 수에 맞춰 두 검출 헤드의 분류 출력층을 초기화합니다. 학습에는 두 헤드를 모두 사용합니다. [설정 파일](configs/yolo26n.yaml)에서 색상 조정 / 이동 / 크기 조정 / 좌우 반전 / 모자이크를 설정합니다. 모자이크는 마지막 10 epoch 동안 사용하지 않습니다.
 
 학습에는 `weights/pytorch/yolo26n.pt`가 필요합니다. 원본 가중치만 있다면 [가중치 변환 안내](docs/setup.md#checkpoint-conversion)를 따르세요. 학습 결과에는 모델 파라미터와 약제 ID 순서를 함께 저장합니다.
 

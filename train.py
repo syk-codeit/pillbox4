@@ -5,7 +5,7 @@ from pillbox4.dataset import configuration
 
 
 def main(args):
-    from pillbox4.trainer import train
+    from pillbox4.yolo26.trainer import train
 
     train(args, configuration(), output_dir(args, f"{args.dataset}-e{args.epochs}"))
 

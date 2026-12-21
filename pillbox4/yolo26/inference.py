@@ -1,7 +1,6 @@
 """Batched FP32 inference using the one-to-many branch and per-class NMS."""
 
 import platform
-from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -10,14 +9,8 @@ import torch
 from PIL import Image
 from torchvision.ops import nms
 
-from .official import image_paths
-
-
-@dataclass
-class Detection:
-    path: str
-    orig_shape: tuple[int, int]
-    boxes: torch.Tensor
+from ..common.detection import Detection
+from ..official import image_paths
 
 
 def letterbox(image, size, rectangular):
