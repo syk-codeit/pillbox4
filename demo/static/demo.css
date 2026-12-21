@@ -1,0 +1,136 @@
+:root {
+  color-scheme: light;
+  --page: #edf3ef;
+  --paper: #fff;
+  --ink: #192d27;
+  --muted: #536862;
+  --line: #dce6e1;
+  --action: #145843;
+  --on-action: #fff;
+  --selection: #e7f4ed;
+  --error: #8c3025;
+  font-family: system-ui, "Apple SD Gothic Neo", sans-serif;
+  background: var(--page);
+  color: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: clamp(10px, 4vw, 40px) 10px; }
+.demo { max-width: 480px; margin: auto; border: 1px solid var(--line); border-radius: 22px; background: var(--paper); overflow: hidden; }
+.brand { padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.brand span { color: var(--action); font-size: 1.1rem; font-weight: 750; }
+.content { padding: 18px; }
+h1 { font-size: 1.52rem; margin: 0 0 6px; letter-spacing: -.04em; }
+.content-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.content-heading:has(#again:not([hidden])) h1 { margin: 0; font-size: clamp(1.15rem, 5.9vw, 1.52rem); }
+#again { flex: 0 0 auto; width: auto; white-space: nowrap; }
+h2 { font-size: 1rem; margin: 0; }
+p { margin: 0; line-height: 1.55; }
+#guidance, .disclosure, figcaption, #selected { color: var(--muted); font-size: .84rem; }
+figure { margin: 15px 0 0; }
+.image-stage { position: relative; display: grid; border-radius: 12px; background: var(--selection); }
+#image { display: block; width: 100%; height: auto; border-radius: inherit; max-height: 60vh; object-fit: contain; }
+#boxes { position: absolute; pointer-events: none; }
+.box {
+  position: absolute; pointer-events: auto; padding: 0; min-height: 0;
+  background: transparent; border: 1px solid #a1e6c8; outline: 1px solid #134b36; border-radius: 4px;
+}
+.box.is-selected { border-width: 2px; background: #42b78b24; z-index: 1; }
+.box:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.box.review { border-color: #ffdb9a; border-style: dashed; }
+.box-score, .box-warning {
+  position: absolute; left: -2px; width: max-content; padding: 2px 5px;
+  border-radius: 4px; font-size: .69rem; line-height: 1.35; font-weight: 700;
+}
+.box-score { bottom: calc(100% + 3px); color: #fff; background: #183c31; }
+.box-number { margin-right: 4px; padding: 0 3px; border-radius: 3px; background: #3a6455; }
+.box-warning { top: calc(100% + 4px); background: #fff1d8; color: #74431a; }
+.box-score.at-top { bottom: auto; top: 0; }
+.box-warning.at-bottom { top: auto; bottom: 0; }
+form, #error, .disclosure { margin-top: 14px; }
+.drop-zone { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .drop-zone {
+    display: grid;
+    gap: 4px;
+    min-height: 90px;
+    place-content: center;
+    margin-bottom: 9px;
+    padding: 12px;
+    text-align: center;
+    border: 1px dashed var(--muted);
+    border-radius: 9px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: .875rem;
+  }
+  .drop-zone span { color: var(--muted); font-size: .75rem; }
+  .drop-zone.is-drop-target { border-color: var(--action); background: var(--selection); }
+}
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+button { min-height: 44px; width: 100%; font: inherit; font-size: .875rem; font-weight: 650; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; padding: 8px; }
+.actions:has(#paste-photo:not([hidden])) { grid-template-columns: 1fr 1.45fr 1fr; }
+#paste-photo { word-break: keep-all; }
+@media (max-width: 460px) {
+  .actions:has(#paste-photo:not([hidden])) { grid-template-columns: 1.2fr 1fr; }
+  .actions:has(#paste-photo:not([hidden])) #take { grid-column: 1 / -1; }
+}
+button:disabled { cursor: default; opacity: .65; }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.primary { margin-top: 9px; background: var(--action); color: var(--on-action); border-color: var(--action); }
+#selected { margin-top: 8px; overflow-wrap: anywhere; }
+#error { color: var(--error); }
+#comparison {
+  position: absolute; z-index: 3; top: 4px; left: 4px; width: min(calc(100% - 8px), 250px);
+  padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 16px #152f2443;
+}
+.comparison-header, .comparison-label { display: flex; align-items: center; gap: 6px; }
+.comparison-header { justify-content: space-between; }
+.comparison-label { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
+#comparison-title { font-size: .875rem; white-space: nowrap; }
+#comparison-prediction { color: var(--muted); font-size: .7rem; white-space: nowrap; }
+#close-comparison {
+  display: grid; place-items: center; flex: 0 0 26px; width: 26px; min-height: 26px; padding: 0;
+  border: 0; background: transparent; color: var(--muted); font-size: 17px; line-height: 1;
+}
+.reference-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
+.reference-pair figure { display: flex; flex-direction: column; margin: 0; min-width: 0; }
+.reference-pair figcaption { flex: 1; margin: 0 0 3px; font-size: .69rem; }
+.reference-pair :is(canvas, img, p) {
+  display: block; width: 100%; height: clamp(42px, 12vh, 89px);
+  object-fit: contain; border-radius: 5px; background: var(--selection);
+}
+#reference-status { display: grid; align-content: center; padding: 3px; text-align: center; font-size: .7rem; }
+@media (pointer: coarse) {
+  #close-comparison { flex-basis: 44px; min-height: 44px; }
+}
+.analysis-status:has(#analysis-progress:not([hidden])) { margin-top: 14px; }
+#analysis-progress { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: .85rem; }
+.spinner {
+  width: 22px; height: 22px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: analysis-spin .85s linear infinite;
+}
+@keyframes analysis-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
+#photo:not([hidden]):has(+ #status #analysis-progress:not([hidden])) .image-stage::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: #192d2766;
+}
+#photo:not([hidden]) + #status:has(#analysis-progress:not([hidden])) {
+  position: relative; height: 0; margin: 0;
+}
+#photo:not([hidden]) + #status #analysis-progress {
+  position: absolute; z-index: 1; left: 50%; bottom: 20px; transform: translateX(-50%);
+  width: max-content; max-width: 95%; padding: 7px 12px; border-radius: 7px;
+  color: var(--paper); background: #192d27e6;
+}
+@media (max-width: 600px), (hover: none) and (pointer: coarse) {
+  #comparison { width: min(calc(100% - 8px), 206px); }
+  .content:has(#again:not([hidden])) #image {
+    max-height: 34vh;
+    max-height: min(34svh, 310px);
+  }
+}
