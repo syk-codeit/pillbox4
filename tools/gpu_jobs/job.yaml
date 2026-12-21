@@ -1,7 +1,0 @@
-version: 1
-image: pillbox4-yolo26:torch210-cu128-5e726e9-r1
-source: source
-input: input
-gpu: true
-gpu_memory_mib: 8192
-shm_size: 4g

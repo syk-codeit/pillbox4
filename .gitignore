@@ -7,6 +7,3 @@
 /.env
 **/__pycache__/
 **/.ipynb_checkpoints/
-
-# CVAT imports, exports and local credentials
-tools/cvat/work/

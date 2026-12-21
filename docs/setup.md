@@ -48,14 +48,14 @@ PowerShell에서 기존 가상 환경을 활성화할 때는 `.\.venv\Scripts\Ac
 
 ## Docker
 
-[Getting Started](../README.md#getting-started)의 `prepare_dataset.py`를 실행해 `DATA_ROOT/kaggle/`에 공식 ZIP과 압축 해제본을 준비하고 `DATA_ROOT/datasets/test/images/`에 공식 테스트 사진을 준비합니다. 아래 `DATA_ROOT`를 데이터 준비 단계에서 사용한 경로로 맞추면 컨테이너는 데이터를 읽기 전용으로 연결하고 결과를 별도 실행 폴더에 저장합니다.
+[Getting Started](../README.md#getting-started)의 `prepare_dataset.py`를 실행해 공식 ZIP과 압축 해제본을 준비합니다. 아래 `DATA_ROOT`를 데이터 준비 단계에서 사용한 경로로 맞추면 컨테이너는 데이터를 읽기 전용으로 연결하고 결과를 별도 실행 폴더에 저장합니다.
 
 ```bash
 DATA_ROOT="$HOME/data/pillbox4"
 REVISION=$(git rev-parse HEAD)
 DOCKER_RUN="$DATA_ROOT/runs/$(date +%Y%m%d-%H%M%S)-dummy-docker"
 
-docker build --target cpu -t pillbox4:cpu .
+docker build -t pillbox4:cpu .
 mkdir -p "$DOCKER_RUN"
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$DATA_ROOT:/data:ro" -v "$DOCKER_RUN:/run-output" pillbox4:cpu sh -ec '
@@ -65,42 +65,11 @@ docker run --rm --user "$(id -u):$(id -g)" \
   ' sh "$REVISION"
 ```
 
-## GPU Training
-
-NVIDIA 드라이버가 설치된 환경에서 `nvidia-smi`로 GPU를 확인합니다. 기준 환경은 PyTorch 2.10.0 / CUDA 12.8 / Ultralytics 8.4.230입니다. 검수된 데이터와 [사전 학습 가중치](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt)를 [데이터 폴더 구조](../README.md#데이터-폴더-구조)에 맞게 배치합니다.
-
-### Python
-
-프로젝트 루트에서 가상 환경을 활성화합니다. 공통 패키지는 `requirements.txt`에 모았습니다. GPU 환경에서는 CUDA에 맞는 PyTorch를 설치한 뒤 Ultralytics와 `ultralytics-thop`을 함께 설치합니다. 마지막 명령의 `--no-deps`는 PyTorch와 headless OpenCV를 지정한 버전으로 유지합니다.
-
-```bash
-python -m pip install -r requirements.txt
-python -m pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install --no-deps --no-build-isolation ultralytics-thop==2.0.18 https://github.com/ultralytics/ultralytics/archive/5e726e9c57209907d7a0d2dd91307c1863a18268.zip
-python -c 'import torch, ultralytics; print(ultralytics.__version__, torch.cuda.get_device_name())'
-python -m unittest discover -s tests
-```
-
-### GPU Docker
-
-NVIDIA Container Toolkit을 사용할 수 있는 호스트에서 실행합니다. 입력은 읽기 전용으로 연결하고 `runs/`만 쓰기 가능하게 연결합니다.
-
-```bash
-DATA_ROOT="$HOME/data/pillbox4"
-mkdir -p "$DATA_ROOT/runs"
-docker build --target gpu --build-arg REVISION="$(git rev-parse HEAD)" -t pillbox4:gpu .
-docker run --rm --gpus all --shm-size=4g --user "$(id -u):$(id -g)" \
-  -v "$DATA_ROOT:/data:ro" -v "$DATA_ROOT/runs:/data/runs" \
-  pillbox4:gpu python train.py --data-root /data --dataset min80 --epochs 50
-```
-
-같은 이미지로 `evaluate.py`와 `predict.py`도 실행할 수 있습니다. 추론 파일을 유지하려면 `--output /data/runs/submission.csv`처럼 연결한 쓰기 가능 경로를 사용합니다.
-
 ## VS Code Colab
 
-Microsoft Jupyter와 Google Colab(`google.colab`) 확장을 설치한 뒤 [실행 노트북](../notebooks/pillbox4_quickstart.ipynb)에서 **Select Kernel → Colab → CPU / Latest**를 선택합니다. 로컬 VS Code의 **Upload to Colab**으로 같은 커밋의 `scripts/` / `configs/` / `pillbox4/` / `requirements.txt`를 런타임의 `/content/pillbox4/`에 올립니다.
+Microsoft Jupyter와 Google Colab(`google.colab`) 확장을 설치한 뒤 [실행 노트북](../notebooks/pillbox4_quickstart.ipynb)에서 **Select Kernel → Colab → CPU / Latest**를 선택합니다. 로컬 VS Code의 **Upload to Colab**으로 같은 커밋의 `scripts/`와 `requirements.txt`를 런타임의 `/content/pillbox4/`에 올립니다.
 
-`/content/pillbox4-data/kaggle/`에 공식 ZIP이 없다면 Colab 터미널에서 토큰을 숨김 입력으로 받아 다운로드 명령에만 전달합니다.
+공식 ZIP이 런타임에 없다면 Colab 터미널에서 토큰을 숨김 입력으로 받아 다운로드 명령에만 전달합니다.
 
 ```bash
 cd /content/pillbox4
