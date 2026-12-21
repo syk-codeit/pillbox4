@@ -72,7 +72,7 @@ def write_json(path: Path, data):
 
 
 def roots(parser: argparse.ArgumentParser, run: bool = True):
-    parser.add_argument("--data-root", type=Path, required=True, help="Directory containing kaggle/ and the original ZIP")
+    parser.add_argument("--data-root", type=Path, required=True, help="Directory containing kaggle/ and datasets/")
     if run:
         parser.add_argument("--run-dir", type=Path, required=True, help="Directory for one run's output")
 
@@ -122,6 +122,14 @@ def test_records(folder: Path) -> dict[int, ImageRecord]:
             raise ValueError(f"Duplicate test image ID {key}: {result[key].path.name}, {path.name}")
         result[key] = record(path)
     return result
+
+
+def prepared_test_records(data_root: Path) -> dict[int, ImageRecord]:
+    folder = data_root / "datasets" / "test" / "images"
+    records = test_records(folder)
+    if len(records) != 842 or any(r.path != folder / f"{i}.png" for i, r in records.items()):
+        raise ValueError(f"Expected 842 numbered PNGs in {folder}. Run scripts/prepare_dataset.py first.")
+    return records
 
 
 def valid_box(values, image: ImageRecord) -> bool:
@@ -227,11 +235,14 @@ def load_dataset(data_root: Path) -> Dataset:
 
     for relative in sorted(set(train) - annotated_images):
         issue("train_image_without_annotation_record", relative)
-    return Dataset(train, test_records(test_dir), categories, dict(boxes), issues, dict(examples))
+    test = prepared_test_records(data_root)
+    if set(test) != {test_id(path) for path in image_paths(test_dir)}:
+        raise ValueError("Prepared test IDs differ from the official test set")
+    return Dataset(train, test, categories, dict(boxes), issues, dict(examples))
 
 
 def environment(data_root: Path, run_dir: Path, source_revision: str):
-    archive = data_root / ARCHIVE_NAME
+    archive = data_root / "kaggle" / ARCHIVE_NAME
     write_json(run_dir / "environment.json", {
         "python": platform.python_version(),
         "platform": platform.platform(),

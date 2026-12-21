@@ -135,10 +135,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     roots(parser)
     parser.add_argument("--csv", type=Path, help="CSV path. Defaults to the dummy CSV in the run directory.")
+    parser.add_argument("--class-map", type=Path, help="Reviewed model class_map.json for an expanded label set")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--submit", action="store_true", help="Create one real Kaggle submission")
     mode.add_argument("--status", action="store_true", help="Read the existing attempt without submitting")
-    parser.add_argument("--purpose", help="Submission purpose for a model CSV, e.g. yolo26m - test inference")
+    parser.add_argument("--purpose", help="Submission purpose for a model CSV, e.g. YOLO26n test inference")
     parser.add_argument("--expected-account", help="Kaggle username whose team was checked in the team UI")
     parser.add_argument("--wait-seconds", type=int, default=0, help="Maximum time to wait for scoring")
     args = parser.parse_args()
@@ -148,6 +149,14 @@ def main():
         parser.error("--purpose requires --submit and --csv and must contain text")
     path = args.csv or args.run_dir / SUBMISSION_NAME
     dataset = load_dataset(args.data_root)
+    if args.class_map is not None:
+        if args.csv is None:
+            parser.error("--class-map requires --csv")
+        classes = json.loads(args.class_map.read_text(encoding="utf-8"))
+        if (not isinstance(classes, list) or not all(type(c) is int and c > 0 for c in classes)
+                or len(classes) != len(set(classes)) or not set(dataset.categories).issubset(classes)):
+            parser.error("Expected unique class IDs including every official category")
+        dataset.categories = {c: dataset.categories.get(c, str(c)) for c in classes}
     count = validate(path, dataset, dummy=args.csv is None)
     print(f"Validated {count} rows covering {len(dataset.test)} test images")
     if args.submit or args.status:

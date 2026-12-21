@@ -48,7 +48,7 @@ PowerShell에서 기존 가상 환경을 활성화할 때는 `.\.venv\Scripts\Ac
 
 ## Docker
 
-[Getting Started](../README.md#getting-started)의 `prepare_dataset.py`를 실행해 공식 ZIP과 압축 해제본을 준비합니다. 아래 `DATA_ROOT`를 데이터 준비 단계에서 사용한 경로로 맞추면 컨테이너는 데이터를 읽기 전용으로 연결하고 결과를 별도 실행 폴더에 저장합니다.
+[Getting Started](../README.md#getting-started)의 `prepare_dataset.py`를 실행해 `DATA_ROOT/kaggle/`에 공식 ZIP과 압축 해제본을 준비하고 `DATA_ROOT/datasets/test/images/`에 공식 테스트 사진을 준비합니다. 아래 `DATA_ROOT`를 데이터 준비 단계에서 사용한 경로로 맞추면 컨테이너는 데이터를 읽기 전용으로 연결하고 결과를 별도 실행 폴더에 저장합니다.
 
 ```bash
 DATA_ROOT="$HOME/data/pillbox4"
@@ -69,7 +69,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 Microsoft Jupyter와 Google Colab(`google.colab`) 확장을 설치한 뒤 [실행 노트북](../notebooks/pillbox4_quickstart.ipynb)에서 **Select Kernel → Colab → CPU / Latest**를 선택합니다. 로컬 VS Code의 **Upload to Colab**으로 같은 커밋의 `scripts/`와 `requirements.txt`를 런타임의 `/content/pillbox4/`에 올립니다.
 
-공식 ZIP이 런타임에 없다면 Colab 터미널에서 토큰을 숨김 입력으로 받아 다운로드 명령에만 전달합니다.
+`/content/pillbox4-data/kaggle/`에 공식 ZIP이 없다면 Colab 터미널에서 토큰을 숨김 입력으로 받아 다운로드 명령에만 전달합니다.
 
 ```bash
 cd /content/pillbox4

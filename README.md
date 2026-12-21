@@ -28,7 +28,7 @@ Windows에서는 실행 가이드의 [venv on Windows](docs/setup.md#venv-on-win
 
 ### Data Preparation
 
-**1. 데이터 다운로드** — 학습 이미지 232장과 테스트 이미지 842장이 담긴 공식 ZIP을 받아 압축을 풉니다. `DATA_ROOT`는 각자 사용할 데이터 저장 경로입니다.
+**1. 데이터 다운로드** — `DATA_ROOT/kaggle/`에 공식 ZIP을 내려받아 학습 사진 232장과 테스트 사진 842장을 풀고 제출용 사진 842장을 `datasets/test/images/`에 준비합니다.
 
 ```bash
 DATA_ROOT="$HOME/data/pillbox4"
@@ -55,22 +55,45 @@ python scripts/submit_to_kaggle.py --data-root "$DATA_ROOT" --run-dir "$RUN_DIR"
 
 실제 업로드와 채점 조회는 [Kaggle 제출 절차](docs/setup.md#kaggle-submission)를 따릅니다.
 
-### Run a YOLO26 Experiment
+### YOLO26n 약제 검출
 
-YOLO26n / s / m / x 중 하나를 선택해 모델별 실행 폴더에 학습과 검증 결과를 저장합니다. [YOLO26 실행 가이드](docs/yolo26.md)에서 LUDO GPU 작업 예약부터 테스트 추론과 모델별 Kaggle 제출까지 따라갈 수 있습니다.
+[YOLO26n 실험 가이드](exps/yolo26-sykim/README.md)에서 공식 사진과 AI Hub 사진으로 구성한 여섯 데이터셋의 학습 조건과 결과를 확인할 수 있습니다. 데이터셋별로 50 epoch씩 학습하고 min40과 min80은 100 epoch도 비교합니다. 전체 내부 검증에서 선택한 Best 가중치로 공식 테스트 사진 842장을 추론합니다.
+
+## 데이터 폴더 구조
+
+코드는 저장소에서 실행하고 사진과 가중치 및 실행 결과는 `DATA_ROOT` 아래에 보관합니다.
+
+```text
+$HOME/data/pillbox4/
+├── datasets/
+│   ├── yolo-rev/
+│   ├── yolo-rev-aihub-min03/
+│   ├── yolo-rev-aihub-min10/
+│   ├── yolo-rev-aihub-min20/
+│   ├── yolo-rev-aihub-min40/
+│   ├── yolo-rev-aihub-min80/
+│   └── test/images/             # 공식 테스트 사진 842장
+├── weights/yolo26n.pt           # 사전 학습 가중치
+├── runs/                        # 새 학습과 추론 결과
+├── kaggle/                      # 공식 ZIP과 압축 해제본
+├── aihub/                       # AI Hub 원본 자료
+└── archive/                     # 이전 데이터셋과 검수 및 실험 기록
+```
+
+`prepare_dataset.py`는 공식 원본과 `datasets/test/images/`를 준비합니다. 학습에 사용하는 [검수된 데이터셋 6개](exps/yolo26-sykim/README.md#데이터셋)와 사전 학습 가중치는 별도로 준비합니다. 학습과 제출에 `archive/`는 필요하지 않습니다.
 
 ## Repository Structure
 
 ```text
 pillbox4/
-├── models/yolo26/                   # YOLO26 모델 실행 코드와 GPU 작업 설정
+├── exps/
+│   └── yolo26-sykim/                # YOLO26n 학습 / 검증 / 테스트 추론
 ├── docs/
-│   ├── setup.md                      # 환경 설정과 Kaggle 제출 절차
-│   └── yolo26.md                    # 모델별 YOLO26 실험 가이드
+│   └── setup.md                     # 환경 설정과 Kaggle 제출 절차
 ├── notebooks/
 │   └── pillbox4_quickstart.ipynb      # VS Code Colab 실행 노트북
 ├── scripts/
-│   ├── prepare_dataset.py            # 공식 데이터 다운로드와 압축 해제
+│   ├── prepare_dataset.py            # 공식 데이터 다운로드 / 테스트 사진 준비
 │   ├── inspect_dataset.py            # COCO 라벨 점검과 박스 시각화
 │   ├── generate_dummy_submission.py  # 검증용 임시 CSV 생성
 │   ├── submit_to_kaggle.py            # CSV 검증 / 제출 / 채점 조회
@@ -79,7 +102,7 @@ pillbox4/
 └── requirements.txt                 # Python 패키지 목록
 ```
 
-데이터 점검 코드는 `scripts/inspect_dataset.py`에서 시작할 수 있고 VS Code Colab에서는 `notebooks/pillbox4_quickstart.ipynb`를 엽니다. 공식 ZIP과 압축 해제본은 `DATA_ROOT`에 저장되며 실행 환경 기록과 결과물은 그 아래 `runs/`에 모입니다.
+데이터 점검 코드는 `scripts/inspect_dataset.py`에서 시작할 수 있고 VS Code Colab에서는 `notebooks/pillbox4_quickstart.ipynb`를 엽니다.
 
 ## Documentation
 

@@ -31,9 +31,9 @@ CVAT에서 박스와 클래스를 편집하고 저장합니다. **라벨 편집*
 - **수정본 확정**은 기준 `yolo/`와 승인 기록으로 `yolo-revised/`를 만듭니다. 기존 이미지의 YOLO 라벨을 교체하고 기준 분할에서 제외했던 승인 이미지는 Kaggle 원본에서 복원합니다. 복원 이미지는 같은 약 조합이 속한 분할에 넣습니다.
 - 확정 검증을 통과하면 데이터셋을 한 번에 교체합니다. 이후 수정 승인 기록은 다음 확정까지 `review/`에 쌓입니다. `review/dataset-revision.json`에는 현재 데이터셋에 적용한 리비전과 이미지별 라벨 정보가 기록됩니다.
 
-기존 검수 기록은 `yolo-revised/label-revision.json`에서도 읽습니다. 첫 데이터셋 확정 때 승인 기록을 `review/`로 옮깁니다. 검수와 데이터셋 확정 이력은 `label-revisions/`에 보관합니다. 학습에는 LUDO 준비 명령에서 `--dataset-dir "$DATA_ROOT/yolo-revised"`를 지정합니다.
+기존 검수 기록은 `yolo-revised/label-revision.json`에서도 읽습니다. 첫 데이터셋 확정 때 승인 기록을 `review/`로 옮깁니다. 검수와 데이터셋 확정 이력은 `label-revisions/`에 보관합니다. 서버의 `yolo/`와 `label-revisions/`는 CVAT가 사용하는 경로로 `archive/review/` 아래의 기준 데이터와 승인 기록에 연결됩니다.
 
-**확장 수정본 확정**은 왼쪽 수정본을 확정할 때 사용한 검수 기록을 읽습니다. 기준 `yolo-extra/`의 이미지 출처와 분할 및 클래스 매핑을 사용해 `yolo-extra-revised/`를 생성합니다. 라벨은 확장 데이터셋의 클래스 번호로 변환합니다. 적용한 검수 기록의 ID는 `yolo-extra-revised/review/dataset-revision.json`에 보관합니다. 확장 수정본을 학습에 쓰려면 `--dataset-dir "$DATA_ROOT/yolo-extra-revised"`를 지정합니다.
+**확장 수정본 확정**은 왼쪽 수정본을 확정할 때 사용한 검수 기록을 읽습니다. 기준 `yolo-extra/`의 이미지 출처와 분할 및 클래스 매핑을 사용해 `yolo-extra-revised/`를 생성합니다. 라벨은 확장 데이터셋의 클래스 번호로 변환합니다. 적용한 검수 기록의 ID는 `yolo-extra-revised/review/dataset-revision.json`에 보관합니다. 학습에 사용하는 [최종 데이터셋](../../exps/yolo26-sykim/README.md#데이터셋)은 `DATA_ROOT/datasets/`에서 관리하며 CVAT에서 수정본을 확정해도 이 폴더의 라벨은 자동으로 변경되지 않습니다.
 
 ## 경로 검증
 
