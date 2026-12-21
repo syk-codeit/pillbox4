@@ -1,56 +1,20 @@
 """Validate a prediction CSV, optionally submit it, and reconcile its scoring status."""
 
 import argparse
-import csv
 import json
-import math
 import re
 import sys
 import time
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 from dataset import (
-    COMPETITION, CSV_FIELDS, SUBMISSION_NAME, digest, load_dataset, roots, valid_box, write_json,
+    COMPETITION, SUBMISSION_NAME, digest, load_dataset, roots, write_json,
 )
+from pillbox4.submission import validate
 
 EXPECTED_TEAM = "PillBox4"
 MESSAGE_PREFIX = "pillbox4 - dummy submission for format and scoring check"
-
-
-def validate(path: Path, dataset, dummy: bool):
-    with path.open(encoding="utf-8", newline="") as source:
-        reader = csv.DictReader(source)
-        if tuple(reader.fieldnames or ()) != CSV_FIELDS:
-            raise ValueError(f"Expected CSV header {','.join(CSV_FIELDS)}")
-        annotation_ids = set()
-        image_counts = Counter()
-        for line, row in enumerate(reader, start=2):
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError(f"Malformed CSV row {line}")
-            try:
-                annotation_id = int(row["annotation_id"])
-                image_id = int(row["image_id"])
-                category_id = int(row["category_id"])
-                box = tuple(float(row[key]) for key in ("bbox_x", "bbox_y", "bbox_w", "bbox_h"))
-                score = float(row["score"])
-            except ValueError as error:
-                raise ValueError(f"Invalid numeric value on CSV row {line}") from error
-            if annotation_id in annotation_ids:
-                raise ValueError(f"Duplicate annotation_id {annotation_id}")
-            annotation_ids.add(annotation_id)
-            if image_id not in dataset.test or category_id not in dataset.categories:
-                raise ValueError(f"Unknown image or class on CSV row {line}")
-            if not valid_box(box, dataset.test[image_id]) or not math.isfinite(score) or not 0 <= score <= 1:
-                raise ValueError(f"Invalid box or score on CSV row {line}")
-            image_counts[image_id] += 1
-            if image_counts[image_id] > (1 if dummy else 4):
-                raise ValueError(f"Too many predictions for image {image_id}")
-        missing = set(dataset.test) - image_counts.keys()
-        if missing:
-            raise ValueError(f"Missing {len(missing)} test image IDs: {sorted(missing)[:8]}")
-    return len(annotation_ids)
 
 
 def utc_now():
@@ -157,7 +121,7 @@ def main():
                 or len(classes) != len(set(classes)) or not set(dataset.categories).issubset(classes)):
             parser.error("Expected unique class IDs including every official category")
         dataset.categories = {c: dataset.categories.get(c, str(c)) for c in classes}
-    count = validate(path, dataset, dummy=args.csv is None)
+    count = validate(path, dataset.test, dataset.categories, dummy=args.csv is None)
     print(f"Validated {count} rows covering {len(dataset.test)} test images")
     if args.submit or args.status:
         if args.submit and (len(dataset.train), len(dataset.test)) != (232, 842):
