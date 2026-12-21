@@ -1,4 +1,4 @@
-"""Shared detection policy for validation and test images."""
+"""Shared YOLO inference with separate candidate selection for evaluation and submissions."""
 
 import math
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from .dataset import read_json
 
 
-def select(boxes, shape, classes, config):
+def ranked_candidates(boxes, shape, classes):
     height, width = shape
     candidates = []
     for x1, y1, x2, y2, score, cls in boxes:
@@ -17,6 +17,11 @@ def select(boxes, shape, classes, config):
             continue
         candidates.append(dict(category_id=classes[int(cls)], bbox=[x1, y1, x2 - x1, y2 - y1], score=score))
     candidates.sort(key=lambda item: -item["score"])
+    return candidates
+
+
+def select(boxes, shape, classes, config):
+    candidates = ranked_candidates(boxes, shape, classes)
     selected = [item for item in candidates if item["score"] >= config["conf"]][:config["max_pills"]]
     return selected or candidates[:1], bool(candidates and not selected)
 
@@ -36,6 +41,14 @@ def load_model(weights, expected=None):
     return model, classes
 
 
+def infer(model, source, config, device, *, fallback=False):
+    """Stream detections from a path or in-memory image before applying output-specific rules."""
+    return model.predict(source=source, stream=True, device=device, verbose=False,
+                         imgsz=config["imgsz"], batch=config["batch"],
+                         conf=config["fallback_conf"] if fallback else config["conf"],
+                         max_det=config["max_det"])
+
+
 def predict(model, source, classes, config, device, *, numeric=True):
     from .official import image_paths
 
@@ -47,9 +60,7 @@ def predict(model, source, classes, config, device, *, numeric=True):
     if not expected or len(expected) != len(paths):
         raise ValueError("Expected a nonempty input with unique image IDs")
     processed, rows, missing, fallback = set(), [], [], []
-    results = model.predict(source=str(source), stream=True, device=device, verbose=False,
-                            imgsz=config["imgsz"], batch=config["batch"],
-                            conf=config["fallback_conf"], max_det=config["max_det"])
+    results = infer(model, str(source), config, device, fallback=True)
     for result in results:
         image_id = key(Path(result.path))
         if image_id in processed:

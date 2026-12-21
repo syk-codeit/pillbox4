@@ -10,4 +10,9 @@
 !configs/*.yaml
 !pillbox4/
 !pillbox4/*.py
+!demo/
+!demo/requirements.txt
+!demo/*.py
+!demo/static/
+!demo/static/*
 **/__pycache__

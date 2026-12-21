@@ -2,7 +2,7 @@
 
 사진 속 경구약제의 종류와 위치를 검출하는 코드잇 AI 16기 4팀 프로젝트입니다. 공식 데이터를 준비하고 COCO 라벨을 점검한 뒤 임시 제출 CSV를 검증하거나 YOLO26으로 공식 테스트 이미지의 예측을 생성할 수 있습니다.
 
-[데이터셋](#dataset) / [학습](#training) / [검증](#evaluation) / [추론](#inference) / [결과](#results)
+[데이터셋](#dataset) / [학습](#training) / [검증](#evaluation) / [추론](#inference) / [결과](#results) / [사진 분석 데모](demo/README.md)
 
 ## Installation
 
