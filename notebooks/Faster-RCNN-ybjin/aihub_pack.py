@@ -2,7 +2,8 @@
 
 AI Hub는 해외 IP(Colab 서버 포함)에서의 다운로드를 막습니다. 그래서 이 스크립트는 한국에 있는 내 PC에서 실행합니다.
 1. 허용된 Training 조합 라벨 TL_1, TL_3~8 (합쳐 약 52MB)을 받아 노트북 1-5와 같은 기준으로 점검
-2. 노트북 3-1과 같은 방법으로 사진을 고름 (Kaggle 검증과 같은 약 조합 제외, 새 약마다 학습 10장 + 검증 조합 1개, 약한 약 보강)
+2. 사진을 고름: Kaggle 검증과 같은 약 조합 제외, 새 약마다 학습 20장 + 검증 조합 1개, 약한 약 보강.
+   한 조합은 같은 배치를 카메라 각도만 바꿔(70° · 75° · 90°) 3장 찍은 것이라, 각도마다 고르게 나눠 뽑음
 3. 필요한 이미지 zip(TS_k, 개당 약 3.4GB)만 하나씩 받으면서 풀어, 고른 사진만 꺼내고 지움 (디스크는 zip 하나 크기만큼만 필요)
 4. 결과: <out>/aihub_pack/ (aihub_pack.json + images/) → VS Code 탐색기에서 폴더 우클릭 → Upload to Colab
    (사진을 한 장씩 올리므로 큰 zip 하나보다 안정적. 올라가는 곳 /content/aihub_pack = 노트북 0장 AIHUB_PACK 기본값)
@@ -10,14 +11,16 @@ AI Hub는 해외 IP(Colab 서버 포함)에서의 다운로드를 막습니다. 
 대회 규칙: TL_2_조합.zip · TS_2_조합.zip (Kaggle 데이터의 원본)은 파일 이름과 filekey 두 가지로 막습니다.
 AI Hub API key는 실행 중 화면에 보이지 않게 입력받아 다운로드 요청 헤더에만 쓰고, 저장하거나 출력하지 않습니다.
 
-usage: python aihub_pack.py --split <이전 실행의 split.json> [--out 폴더] [--per-class 10] [--max-zips 7]
+usage: python aihub_pack.py --split <이전 실행의 split.json> [--out 폴더] [--per-class 20] [--max-zips 7]
 """
 import argparse
 import bisect
+import http.client
 import io
 import json
 import math
 import os
+import random
 import re
 import shutil
 import struct
@@ -43,6 +46,7 @@ FORBIDDEN_KEYS = {66066, 66155}
 KEYS = {**{f"TL_{k}_조합.zip": 66064 + k for k in range(1, 9)},   # AI Hub 파일 목록(2026-12-15 확인)
         **{f"TS_{k}_조합.zip": 66153 + k for k in range(1, 9)}}
 IMAGE_NAME = re.compile(r"[\w.-]+\.(png|jpe?g)", re.I)
+SEED = 42                                               # 같은 설정이면 언제나 같은 사진을 고름 (노트북 분할 seed와 같음)
 
 
 def nfc(name):
@@ -193,7 +197,7 @@ def read_labels(label_dir, kaggle_names):
                         continue
                     name = Path(str(im.get("file_name", "")).replace("\\", "/")).name
                     entry = raw.setdefault(name, {"zip": k, "width": im.get("width"), "height": im.get("height"),
-                                                  "boxes": [], "dirs": {}})
+                                                  "angle": str(im.get("camera_la")), "boxes": [], "dirs": {}})
                     if entry["zip"] != k:
                         dup_names.add(name)
                         continue
@@ -228,28 +232,40 @@ def read_labels(label_dir, kaggle_names):
         if sorted(cats) != sorted(code_to_cat(x) for x in pills_in_name(name)):
             issues["파일명 속 알약과 라벨이 다름 (누락 등)"] += 1
             continue
-        index[name] = {"zip": e["zip"], "width": w, "height": h, "combo": tuple(sorted(pills_in_name(name))),
+        index[name] = {"zip": e["zip"], "width": w, "height": h, "angle": e["angle"],
+                       "combo": tuple(sorted(pills_in_name(name))),
                        "boxes": [(c, *map(float, b)) for b, cs in uniq.items() for c in cs], "dirs": e["dirs"]}
     return index, issues, categories
 
 
-# ---------------------------------------------------------------- 사진 고르기 (노트북 3-1과 같은 방법)
+# ---------------------------------------------------------------- 사진 고르기
+def spread(total, keys, offset=0):
+    """total장을 keys(촬영 각도)에 고르게 나눔. 나눠떨어지지 않는 나머지는 offset부터 돌아가며 1장씩."""
+    k = len(keys)
+    return {key: total // k + ((i - offset) % k < total % k) for i, key in enumerate(keys)}
+
+
 def select(index, kaggle_classes, val_combos, per_class, val_per_class, boost, max_zips):
     pool = {n: v for n, v in index.items() if v["combo"] not in val_combos}
     cats_of = {n: {b[0] for b in v["boxes"]} for n, v in pool.items()}
     new_classes = sorted(set().union(*cats_of.values()) - kaggle_classes)
     new_set = set(new_classes)
+    angles = sorted({v["angle"] for v in pool.values()})
 
+    # 목표는 (약, 촬영 각도)마다 셉니다. 약만 세면 이름 순서상 70° 사진이 먼저 뽑혀
+    # (12/15 묶음: 학습 310장 중 298장이 70°), 테스트에 고르게 섞인 75° · 90° 사진을 거의 못 배웁니다.
     def need_keys(n):
-        return [c for c in cats_of[n] if c in new_set] + \
-               [(c, pool[n]["dirs"].get(c)) for c in cats_of[n] if c in boost]
+        a = pool[n]["angle"]
+        return [(c, a) for c in cats_of[n] if c in new_set] + \
+               [(c, pool[n]["dirs"].get(c), a) for c in cats_of[n] if c in boost]
 
     supply = Counter(key for n in pool for key in need_keys(n))
-    target = {c: per_class + 3 * val_per_class for c in new_classes}
+    train_goal = {(c, a): t for c in new_classes for a, t in spread(per_class, angles, c).items()}
+    target = {key: t + val_per_class for key, t in train_goal.items()}   # zip 고르기용: 검증 조합 몫(각도마다 1장) 포함
     for c, n_extra in boost.items():
-        sides = sorted((key for key in supply if isinstance(key, tuple) and key[0] == c), key=str)
-        if sides:
-            target.update({key: math.ceil(n_extra / len(sides)) for key in sides})
+        keys = sorted((key for key in supply if len(key) == 3 and key[0] == c), key=str)   # (약, 면, 각도)
+        if keys:
+            target.update({key: math.ceil(n_extra / len(keys)) for key in keys})
     target = {key: min(t, supply[key]) for key, t in target.items()}
 
     by_zip = defaultdict(Counter)
@@ -282,10 +298,11 @@ def select(index, kaggle_classes, val_combos, per_class, val_per_class, boost, m
         while have < val_per_class and free and (len(free) - 1) * 3 >= per_class:
             held.add(free.pop(0))
             have += 1
-    val_names = sorted(by_combo[cb][0] for cb in held)
+    val_names = sorted(n for cb in held for n in by_combo[cb])   # 떼어 둔 조합의 사진을 각도별로 모두 (보통 3장)
 
-    need = {**target, **{c: per_class for c in new_classes}}
+    need = {**target, **train_goal}
     train_pool = [n for n in cand if pool[n]["combo"] not in held]
+    random.Random(SEED).shuffle(train_pool)   # 점수가 같으면 이름 순서 대신 무작위(고정 seed)로 → 여러 조합에서 고루
     keys_of = {n: need_keys(n) for n in train_pool}
     picked, used_combo, remaining = [], Counter(), set(train_pool)
     while True:
@@ -303,9 +320,13 @@ def select(index, kaggle_classes, val_combos, per_class, val_per_class, boost, m
         for key in keys_of[best_n]:
             if need.get(key, 0) > 0:
                 need[key] -= 1
-    short = {str(key): v for key, v in need.items() if v > 0}
-    return {"zips": zips, "train": picked, "val": val_names, "new_classes": new_classes, "short": short,
+    short = {"-".join(map(str, key)): v for key, v in need.items() if v > 0}
+    return {"zips": zips, "train": sorted(picked), "val": val_names, "new_classes": new_classes, "short": short,
             "held_combos": len(held)}
+
+
+def angle_counts(index, names):
+    return dict(sorted(Counter(f"{index[n]['angle']}°" for n in names).items()))
 
 
 def png_size(path):
@@ -321,8 +342,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", required=True, help="노트북이 만든 split.json (Kaggle 검증 분할)")
     ap.add_argument("--out", default=str(repo / "runs" / "aihub"), help="작업 폴더 (git에 안 올라가는 runs/ 아래 추천)")
-    ap.add_argument("--per-class", type=int, default=10)
-    ap.add_argument("--val-per-class", type=int, default=1)
+    ap.add_argument("--per-class", type=int, default=20,
+                    help="새 약마다 학습 사진 수. 촬영 각도 3가지(70° · 75° · 90°)에 고르게 나눔 (20 → 7 · 7 · 6)")
+    ap.add_argument("--val-per-class", type=int, default=1,
+                    help="새 약마다 검증용으로 떼어 둘 조합 수. 떼어 둔 조합의 사진은 각도별로 모두 검증에 씀")
     ap.add_argument("--boost", default="30308:12,20238:12,28763:12")
     ap.add_argument("--parallel", type=int, default=3, help="동시에 받을 이미지 zip 수 (AI Hub는 연결당 속도가 느림)")
     ap.add_argument("--max-zips", type=int, default=7,
@@ -358,12 +381,18 @@ def main():
     sel = select(index, kaggle_classes, val_combos, args.per_class, args.val_per_class, boost, args.max_zips)
     wanted = sorted(set(sel["train"]) | set(sel["val"]))
     print(f"\n고른 결과: 학습 {len(sel['train'])}장 + 새 약 검증 {len(sel['val'])}장 (새 약 {len(sel['new_classes'])}종)")
+    print(f"촬영 각도: 학습 {angle_counts(index, sel['train'])} / 검증 {angle_counts(index, sel['val'])}")
     print(f"받을 이미지 zip {len(sel['zips'])}개: {', '.join(f'TS_{k}_조합.zip' for k in sel['zips'])} (개당 약 3.4GB, 받아서 고른 사진만 꺼내고 지움)")
     if sel["short"]:
         print("목표를 다 못 채운 항목:", sel["short"])
 
     img_dir.mkdir(parents=True, exist_ok=True)
-    todo = {k: [n for n in wanted if index[n]["zip"] == k and not (img_dir / n).is_file()] for k in sel["zips"]}
+    skip_file = out / "not_in_zip.json"           # 라벨은 있는데 이미지 zip 안에 없던 사진 (다시 실행할 때 그 zip을 또 받지 않게)
+    not_in_zip = set(json.loads(skip_file.read_text(encoding="utf-8"))) if skip_file.is_file() else set()
+    if not_in_zip & set(wanted):
+        print(f"지난번에 zip 안에서 못 찾은 사진 {len(not_in_zip & set(wanted))}장은 건너뜁니다 ({skip_file.name})")
+    todo = {k: [n for n in wanted if index[n]["zip"] == k and n not in not_in_zip and not (img_dir / n).is_file()]
+            for k in sel["zips"]}
     todo = {k: names for k, names in todo.items() if names}
     if todo:
         free = shutil.disk_usage(out).free
@@ -375,8 +404,16 @@ def main():
 
         def work(k):
             zip_name, dest = f"TS_{k}_조합.zip", dl_root / f"TS_{k}"
-            shutil.rmtree(dest, ignore_errors=True)
-            dl.fetch([zip_name], dest)
+            for attempt in range(1, 4):               # AI Hub 연결이 중간에 끊기는 일이 있어 3번까지 처음부터 다시 받음
+                shutil.rmtree(dest, ignore_errors=True)
+                try:
+                    dl.fetch([zip_name], dest)
+                    break
+                except (OSError, http.client.HTTPException, tarfile.TarError) as e:
+                    if attempt == 3:
+                        raise
+                    print(f"  [TS_{k}] 받다가 끊김 ({type(e).__name__}). 30초 뒤 다시 받습니다 ({attempt + 1}/3)", flush=True)
+                    time.sleep(30)
             zf = open_zip(dest, zip_name)
             if zf is None:
                 raise RuntimeError(f"{zip_name}을 받지 못했습니다.")
@@ -385,14 +422,16 @@ def main():
                 for info in zf.infolist():
                     if not info.is_dir():
                         members.setdefault(PurePosixPath(info.filename).name, info)
-                missing = 0
+                missing = []
                 for n in todo[k]:
                     if n not in members or not IMAGE_NAME.fullmatch(n):
-                        missing += 1
+                        missing.append(n)
                         continue
                     (img_dir / n).write_bytes(zf.read(members[n]))
             shutil.rmtree(dest, ignore_errors=True)
-            print(f"  [TS_{k}] 사진 {len(todo[k]) - missing}장 꺼내고 zip 삭제" + (f" (못 찾음 {missing}장)" if missing else ""), flush=True)
+            print(f"  [TS_{k}] 사진 {len(todo[k]) - len(missing)}장 꺼내고 zip 삭제"
+                  + (f" (zip 안에 없음 {len(missing)}장)" if missing else ""), flush=True)
+            return missing
 
         failed = {}
         pool = ThreadPoolExecutor(max_workers=workers)
@@ -402,6 +441,9 @@ def main():
                 if fut.exception() is not None:
                     failed[futures[fut]] = fut.exception()
                     print(f"  [TS_{futures[fut]}] 실패: {fut.exception()}", flush=True)
+                elif fut.result():
+                    not_in_zip |= set(fut.result())
+                    skip_file.write_text(json.dumps(sorted(not_in_zip), ensure_ascii=False, indent=1), encoding="utf-8")
         except KeyboardInterrupt:
             print("\n중단했습니다. 다시 실행하면 이미 꺼낸 사진은 건너뜁니다.")
             os._exit(1)
@@ -414,16 +456,17 @@ def main():
           and png_size(img_dir / n) in (None, (index[n]["width"], index[n]["height"]))]
     bad = sorted(set(wanted) - set(ok))
     pack_info = {
-        "version": 1, "dataset": DATASET, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "version": 2, "dataset": DATASET, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
         "settings": {"per_class": args.per_class, "val_per_class": args.val_per_class,
-                     "boost": {str(c): n for c, n in boost.items()}, "max_zips": args.max_zips},
+                     "boost": {str(c): n for c, n in boost.items()}, "max_zips": args.max_zips,
+                     "balance": "camera_la", "seed": SEED},
         "split_file": Path(args.split).name,
         "kaggle_val_combos": sorted(list(c) for c in val_combos),
         "label_check": {"usable_images": len(index), "drugs": len(count), "new_drugs": len(new_found),
                         "issues": dict(issues)},
         "zips": sel["zips"], "new_classes": sel["new_classes"], "short": sel["short"],
         "train": [n for n in sel["train"] if n in ok], "val": [n for n in sel["val"] if n in ok],
-        "missing_or_bad": bad,
+        "missing_or_bad": bad, "not_in_zip": sorted(set(bad) & not_in_zip),
         "images": {n: {**{k: v for k, v in index[n].items() if k != "dirs"},
                        "dirs": {str(c): d for c, d in index[n]["dirs"].items()}} for n in ok},
         "categories": {str(c): name for c, name in categories.items()
@@ -436,6 +479,7 @@ def main():
     size = sum(p.stat().st_size for p in img_dir.iterdir())
     print(f"\n묶음 완성: {pack_dir} (사진 {len(ok)}장, {size / 1024**2:.0f}MB)"
           f" | 학습 {len(pack_info['train'])}장 + 새 약 검증 {len(pack_info['val'])}장" + (f" | 빠진 사진 {len(bad)}장" if bad else ""))
+    print(f"촬영 각도: 학습 {angle_counts(index, pack_info['train'])} / 검증 {angle_counts(index, pack_info['val'])}")
     print("다음: VS Code 탐색기에서 이 aihub_pack 폴더를 우클릭 → Upload to Colab (올라가는 곳: /content/aihub_pack)")
 
 
