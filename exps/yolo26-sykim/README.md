@@ -1,5 +1,7 @@
 # PillBox4 / YOLO26n 약제 검출
 
+이 문서는 Ultralytics 기반 실험의 설정과 결과를 다룹니다. 프로젝트 루트의 PyTorch 구현으로 실행하려면 [학습 / 평가 / 추론](../../README.md#usage)과 [모델 가이드](../../docs/models.md)를 참고하세요.
+
 공식 사진 232장에 AI Hub 사진을 단계적으로 추가한 여섯 데이터셋으로 약제 검출 성능을 비교했습니다. 각 모델은 동일한 YOLO26n 사전 학습 가중치에서 시작해 50 epoch씩 학습했습니다.
 
 > **Kaggle Public 0.6559 → 0.9976**
@@ -88,7 +90,7 @@ min40과 min80은 동일한 사전 학습 가중치에서 시작해 100 epoch씩
 
 ## 실행 가이드
 
-LUDO GPU를 예약할 수 있는 Linux 환경에서 [Python 환경 설치](../../README.md#installation)와 [공식 데이터 다운로드](../../README.md#data-preparation)를 마친 뒤 저장소 루트에서 아래 명령을 실행합니다.
+LUDO GPU를 예약할 수 있는 Linux 환경에서 [Python 환경 설치](../../README.md#installation)와 [공식 데이터 다운로드](../../docs/setup.md#data-preparation)를 마친 뒤 저장소 루트에서 아래 명령을 실행합니다.
 
 | 순서 | 대상 | 실행 범위 |
 | --- | --- | --- |
@@ -125,7 +127,7 @@ datasets/
 
 학습용 폴더마다 `images/train/`과 `images/val/`에 사진을 두고 `labels/train/`과 `labels/val/`에 같은 번호의 YOLO 라벨을 둡니다. 폴더 최상단에는 `dataset.yaml` / `class_map.json` / `split.json` / `validation.json`을 둡니다.
 
-`test/images/`에는 이미지 ID를 파일명으로 사용한 PNG 842장만 둡니다. [공식 데이터 준비 명령](../../README.md#data-preparation)이 이 폴더를 생성합니다.
+`test/images/`에는 이미지 ID를 파일명으로 사용한 PNG 842장만 둡니다. [공식 데이터 준비 명령](../../docs/setup.md#data-preparation)이 이 폴더를 생성합니다.
 
 | 경로 | 용도 |
 | --- | --- |

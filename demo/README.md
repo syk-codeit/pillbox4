@@ -55,6 +55,8 @@ docker run -d --name pillbox4-demo-min80 --read-only --tmpfs /tmp:rw,size=256m,m
 
 ## 사진 처리와 표시 기준
 
+데모는 [YOLO26n 검출 결과](../docs/models.md#검출-후처리)에 화면 표시와 약제 ID 반환 기준을 추가로 적용합니다.
+
 JPEG / PNG / WebP / HEIC / HEIF 형식의 정지 사진 한 장을 업로드할 수 있으며 최대 용량은 15 MiB, 최대 해상도는 5천만 픽셀입니다. 서버는 사진을 메모리에서 처리한 뒤 방향을 보정하고 메타데이터를 제거한 미리보기를 반환합니다.
 
 | 단계 | 기준 |

@@ -33,7 +33,7 @@ CVAT에서 박스와 클래스를 편집하고 저장합니다. **라벨 편집*
 
 기존 검수 기록은 `yolo-revised/label-revision.json`에서도 읽습니다. 첫 데이터셋 확정 때 승인 기록을 `review/`로 옮깁니다. 검수와 데이터셋 확정 이력은 `label-revisions/`에 보관합니다. 서버의 `yolo/`와 `label-revisions/`는 CVAT가 사용하는 경로로 `archive/review/` 아래의 기준 데이터와 승인 기록에 연결됩니다.
 
-**확장 수정본 확정**은 왼쪽 수정본을 확정할 때 사용한 검수 기록을 읽습니다. 기준 `yolo-extra/`의 이미지 출처와 분할 및 클래스 매핑을 사용해 `yolo-extra-revised/`를 생성합니다. 라벨은 확장 데이터셋의 클래스 번호로 변환합니다. 적용한 검수 기록의 ID는 `yolo-extra-revised/review/dataset-revision.json`에 보관합니다. 학습에 사용하는 [최종 데이터셋](../../exps/yolo26-sykim/README.md#데이터셋)은 `DATA_ROOT/datasets/`에서 관리하며 CVAT에서 수정본을 확정해도 이 폴더의 라벨은 자동으로 변경되지 않습니다.
+**확장 수정본 확정**은 왼쪽 수정본을 확정할 때 사용한 검수 기록을 읽습니다. 기준 `yolo-extra/`의 이미지 출처와 분할 및 클래스 매핑을 사용해 `yolo-extra-revised/`를 생성합니다. 라벨은 확장 데이터셋의 클래스 번호로 변환합니다. 적용한 검수 기록의 ID는 `yolo-extra-revised/review/dataset-revision.json`에 보관합니다. 학습에 사용하는 [최종 데이터셋](../../README.md#dataset)은 `DATA_ROOT/datasets/`에서 관리하며 CVAT에서 수정본을 확정해도 이 폴더의 라벨은 자동으로 변경되지 않습니다.
 
 ## 경로 검증
 

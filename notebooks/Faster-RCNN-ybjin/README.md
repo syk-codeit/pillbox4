@@ -1,5 +1,7 @@
 # Faster R-CNN 실험 (ybjin)
 
+검수한 `yolo-rev`로 YOLO26n과 비교한 실험은 [모델 가이드](../../docs/models.md#faster-r-cnn-노트북과의-관계)에 정리했습니다. 이 노트북의 베이스라인을 프로젝트에서 실행하는 방법은 [루트 README](../../README.md#training)를 참고하세요.
+
 YOLO 외 계열 모델 실험입니다. 목표는 이 모델의 대회 점수 mAP@[0.75:0.95]를 최대한 올리는 것입니다.
 EDA, 전처리부터 제출 CSV까지 [`Faster-RCNN-ybjin.ipynb`](Faster-RCNN-ybjin.ipynb) 하나에 들어 있습니다.
 
