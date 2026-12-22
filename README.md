@@ -8,7 +8,7 @@ PillBox4는 사진 한 장에서 최대 네 개의 알약을 찾아 위치와 �
 
 검수한 공식 사진으로 YOLO26n과 Faster R-CNN을 비교했습니다. 이후 YOLO26n 학습 데이터에 AI Hub 사진을 단계별로 추가해 대상 약제를 56종에서 118종으로 늘렸습니다.
 
-[![발표자료](https://img.shields.io/badge/%F0%9F%93%8A_%EB%B0%9C%ED%91%9C%EC%9E%90%EB%A3%8C-3155D5?style=for-the-badge)](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/presentation.html) [![프로젝트 페이지](https://img.shields.io/badge/%F0%9F%8C%90_%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8_%ED%8E%98%EC%9D%B4%EC%A7%80-263B55?style=for-the-badge)](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/) [![사진 분석 데모](https://img.shields.io/badge/%F0%9F%92%8A_%EC%82%AC%EC%A7%84_%EB%B6%84%EC%84%9D_%EB%8D%B0%EB%AA%A8-287970?style=for-the-badge)](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/pillbox4-demo)
+[![발표자료 PDF](https://img.shields.io/badge/%F0%9F%93%95_%EB%B0%9C%ED%91%9C%EC%9E%90%EB%A3%8C_PDF-C73A3A?style=for-the-badge)](docs/pillbox4-presentation.pdf) [![발표자료 WEB](https://img.shields.io/badge/%F0%9F%93%8A_%EB%B0%9C%ED%91%9C%EC%9E%90%EB%A3%8C_WEB-3155D5?style=for-the-badge)](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/presentation.html) [![프로젝트 페이지](https://img.shields.io/badge/%F0%9F%8C%90_%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8_%ED%8E%98%EC%9D%B4%EC%A7%80-263B55?style=for-the-badge)](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/) [![사진 분석 데모](https://img.shields.io/badge/%F0%9F%92%8A_%EC%82%AC%EC%A7%84_%EB%B6%84%EC%84%9D_%EB%8D%B0%EB%AA%A8-287970?style=for-the-badge)](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/pillbox4-demo)
 
 사진 분석 데모는 접속 인증이 필요합니다. [데모 실행 방법](demo/README.md)
 
