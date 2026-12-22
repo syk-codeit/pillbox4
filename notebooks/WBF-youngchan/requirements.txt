@@ -1,0 +1,5 @@
+ultralytics==8.4.230
+ensemble-boxes==1.0.11
+pandas==3.1.2
+numba==0.68.1
+llvmlite==0.50.0
