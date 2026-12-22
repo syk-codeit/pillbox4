@@ -7,12 +7,12 @@ import numpy as np
 import torch
 
 from pillbox4.checkpoint import checkpoint, initialize, restore
-from pillbox4.data.augmentations import augment, mosaic
+from pillbox4.yolo26.data.augmentations import augment, mosaic
 from pillbox4.dataset import configuration
-from pillbox4.inference import filter_boxes, letterbox
-from pillbox4.losses.detection import detection_loss
-from pillbox4.models.yolo26n import YOLO26n
-from pillbox4.optimization import Optimizer
+from pillbox4.yolo26.inference import filter_boxes, letterbox
+from pillbox4.yolo26.losses.detection import detection_loss
+from pillbox4.yolo26.models.yolo26n import YOLO26n
+from pillbox4.yolo26.optimization import Optimizer
 
 
 class NativeTests(unittest.TestCase):

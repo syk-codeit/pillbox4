@@ -40,10 +40,16 @@ def read_json(path):
 DATASETS = read_json(ROOT / "configs/datasets.json")
 
 
-def configuration():
-    cfg = yaml.safe_load((ROOT / "configs/yolo26n.yaml").read_text())
-    if cfg["model"]["name"] != "yolo26n" or cfg["evaluation"]["precision"] != "fp32":
-        raise ValueError("Expected YOLO26n and FP32 validation")
+MODELS = ("yolo26n", "fasterrcnn")
+
+
+def configuration(model="yolo26n"):
+    if model not in MODELS:
+        raise ValueError(f"Unknown detector: {model}")
+    cfg = yaml.safe_load((ROOT / f"configs/{model}.yaml").read_text())
+    if cfg["model"]["name"] != model or cfg["evaluation"]["precision"] != "fp32":
+        raise ValueError("Expected matching model and FP32 validation")
+    cfg["inference"]["model"] = model
     return cfg
 
 

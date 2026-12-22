@@ -5,7 +5,6 @@ import math
 import os
 import random
 import shutil
-import subprocess
 
 import cv2
 import numpy as np
@@ -14,20 +13,11 @@ import yaml
 
 from .checkpoint import checkpoint, initialize
 from .data.dataset import loader
-from .dataset import ROOT, digest, load_dataset, write_json
+from ..common.runtime import finish_run, revision, start_run
+from ..dataset import digest, load_dataset, write_json
 from .losses.detection import NAMES, detection_loss
-from .metrics import evaluate
+from ..metrics import evaluate
 from .optimization import Optimizer
-
-
-def revision():
-    if (ROOT / "revision.txt").exists():
-        return (ROOT / "revision.txt").read_text().strip()
-    try:
-        return subprocess.check_output(["git", "describe", "--always", "--dirty"],
-                                       cwd=ROOT, stderr=subprocess.DEVNULL, text=True).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return os.environ.get("PILLBOX_REVISION", "unknown")
 
 
 def save_curves(output, history):
@@ -117,6 +107,7 @@ def train(args, cfg, output):
         with torch.random.fork_rng(devices=[device.index]):
             return evaluate(path, folder, reference, cfg, args.device, classes)
 
+    started = start_run(device)
     history, best = [], {}
     log = output / "training"
     log.mkdir()
@@ -150,6 +141,7 @@ def train(args, cfg, output):
                 best.update(epoch=epoch + 1, map=value)
             write_json(output / "epoch-validation.json", history)
             print(f"Epoch {epoch + 1}/{args.epochs} internal mAP@0.75:0.95 = {value:.8f}", flush=True)
+    finish_run(output, device, started, optimizer.updates, model)
     last.replace(output / "final.pt")
     del model, optimizer, artifact
     torch.cuda.empty_cache()
