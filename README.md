@@ -18,7 +18,7 @@ PillBox4는 사진 한 장에서 최대 네 개의 알약을 찾아 위치와 �
 |---|---|---|---|
 | 김시윤 | YOLO26n | 라벨 검수 / 단계별 데이터 보강 / 오류 분석 | [📊&nbsp;Results](https://codeit.siyooni-lab.com/projects/ai16-pill-detection/#results) |
 | 진영찬 | YOLO26 | 데이터 증강 / 해상도와 모델 크기 비교 / 앙상블 | [📄&nbsp;Notion](https://app.notion.com/p/433cbaeaf74f802296a0eae3cf2fe897) |
-| 진유빈 | Faster&nbsp;R-CNN | TTA / 색상 보정과 증강 / 촬영 각도별 데이터 보강 | [📄&nbsp;Notion](https://app.notion.com/p/Faster-R-CNN-43db9368a0a081529e2dc4a633d07c40) |
+| 진유빈 | Faster&nbsp;R-CNN | TTA / 색상 보정과 증강 / 촬영 각도별 데이터 보강 | [📄&nbsp;Notion](https://app.notion.com/p/Faster-R-CNN-43db9368a0a081529e2dc4a633d07c40) / [📝&nbsp;협업&nbsp;일지](https://app.notion.com/p/43fb9368a0a081bda559c7ddff9a7784) |
 
 ## Results
 
